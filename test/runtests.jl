@@ -3,6 +3,7 @@
 using EdgeR
 using CategoricalArrays: categorical, levels
 using DataFrames: DataFrame, names
+using LinearAlgebra: diagm
 using Logging
 using Test
 
@@ -24,5 +25,14 @@ using .RefTools
     end
     @testset "filterByExpr" begin
         include("test_filterbyexpr.jl")
+    end
+    @testset "QR, deviance, p_adjust" begin
+        include("test_numerics.jl")
+    end
+    @testset "glmFit" begin
+        include("test_glm.jl")
+    end
+    @testset "glmLRT and topTags" begin
+        include("test_lrt.jl")
     end
 end

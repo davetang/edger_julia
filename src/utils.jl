@@ -189,3 +189,65 @@ function check_counts(y::AbstractMatrix{<:Real})
     isinf(hi) && throw(ArgumentError("Infinite counts not allowed"))
     return hi == 0
 end
+
+# R's ordering: stable, with NaN (R's NA) last in either direction.
+_rlt(a, b) = !isnan(a) && (isnan(b) || a < b)
+_rgt(a, b) = !isnan(a) && (isnan(b) || a > b)
+_req(a, b) = (isnan(a) && isnan(b)) || a == b
+
+"""
+    r_order(x; decreasing=false)
+
+R's `order(x)`: a stable sort permutation with NaN last.
+"""
+function r_order(x::AbstractVector{<:Real}; decreasing::Bool=false)
+    lt = decreasing ? _rgt : _rlt
+    return sort(collect(eachindex(x)); alg=MergeSort, lt=(i, j) -> lt(x[i], x[j]))
+end
+
+"""R's `order(x, y)`: sort by `x`, ties broken by `y`, then by position."""
+function r_order(x::AbstractVector{<:Real}, y::AbstractVector{<:Real})
+    lt(i, j) = _rlt(x[i], x[j]) || (_req(x[i], x[j]) && _rlt(y[i], y[j]))
+    return sort(collect(eachindex(x)); alg=MergeSort, lt=lt)
+end
+
+"""
+    make_unique(names)
+
+R's `make.unique`: later duplicates get `.1`, `.2`, ..., skipping any
+suffixed name already present.
+"""
+function make_unique(names::AbstractVector{<:AbstractString})
+    out = String.(names)
+    used = Set(out)
+    seen = Set{String}()
+    cnt = Dict{String,Int}()
+    for i in eachindex(out)
+        name = out[i]
+        if name in seen
+            k = get(cnt, name, 0)
+            while true
+                k += 1
+                candidate = "$name.$k"
+                if !(candidate in used)
+                    out[i] = candidate
+                    push!(used, candidate)
+                    break
+                end
+            end
+            cnt[name] = k
+        else
+            push!(seen, name)
+        end
+    end
+    return out
+end
+
+"""
+R's `make.names` for a column label (invalid characters become `.`),
+followed by this port's `.` to `_` rule.
+"""
+column_label(s::AbstractString) = replace(replace(s, r"[^A-Za-z0-9._]" => "."), "." => "_")
+
+"""Format a number as R's `as.character` does for contrast labels."""
+rnum(x::Real) = isinteger(x) && abs(x) < 1e15 ? string(Int(x)) : string(round(Float64(x); sigdigits=15))

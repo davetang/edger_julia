@@ -10,7 +10,7 @@ module RefTools
 
 using TOML
 
-export ref, ref_manifest, close_to_ref, RTOL_EXACT, RTOL_ITER
+export ref, has_ref, ref_manifest, close_to_ref, check_table, RTOL_EXACT, RTOL_ITER
 
 const REF_DIR = joinpath(@__DIR__, "reference", "data")
 
@@ -18,6 +18,9 @@ const REF_DIR = joinpath(@__DIR__, "reference", "data")
 const RTOL_EXACT = 1e-12
 """Tolerance for iterative results (GLM fits, dispersion estimates, ...)."""
 const RTOL_ITER = 1e-8
+
+"""Whether `test/reference/data/<case>/<name>.tsv` exists."""
+has_ref(case::AbstractString, name::AbstractString) = isfile(joinpath(REF_DIR, case, name * ".tsv"))
 
 """Versions the references were generated with (`data/manifest.toml`)."""
 ref_manifest() = TOML.parsefile(joinpath(REF_DIR, "manifest.toml"))
@@ -76,13 +79,15 @@ function ref(case::AbstractString, name::AbstractString)
     elseif kind == "matrix"
         nr, nc = parse.(Int, split(meta["dim"], ','))
         length(body) == nr || error("$path: expected $nr rows, found $(length(body))")
+        T = rtype(meta["type"])
+        nc == 0 && return Matrix{T}(undef, nr, 0)     # R writes an empty line per row
         cells = Matrix{SubString{String}}(undef, nr, nc)
         for (i, line) in enumerate(body)
             row = split(line, '\t')
             length(row) == nc || error("$path: row $i has $(length(row)) fields, expected $nc")
             cells[i, :] = row
         end
-        return parse_cells(rtype(meta["type"]), cells)
+        return parse_cells(T, cells)
     elseif kind == "table"
         types = rtype.(split(meta["types"], ','))
         nr = parse(Int, meta["nrow"])
@@ -121,11 +126,14 @@ relerr(a, e) = isequal(a, e) ? 0.0 : Inf
 
 True when `actual` and `expected` have the same shape and agree element by
 element (see `cell_close`). On failure, prints how many elements disagree and
-the worst one, so `@test close_to_ref(x, ref(...))` explains itself.
+the worst one, so `@test close_to_ref(x, ref(...))` explains itself. With
+`na_as_nan`, R's NA in `expected` matches NaN, for places where the port
+returns NaN for R's NA.
 """
-function close_to_ref(actual, expected; rtol::Real=RTOL_EXACT, atol::Real=0.0)
+function close_to_ref(actual, expected; rtol::Real=RTOL_EXACT, atol::Real=0.0, na_as_nan::Bool=false)
     actual isa Number && (actual = [actual])
     expected isa Number && (expected = [expected])
+    na_as_nan && (expected = map(x -> ismissing(x) ? NaN : x, expected))
     if size(actual) != size(expected)
         @info "close_to_ref: size $(size(actual)) differs from reference $(size(expected))"
         return false
@@ -137,6 +145,30 @@ function close_to_ref(actual, expected; rtol::Real=RTOL_EXACT, atol::Real=0.0)
     idx = Tuple(CartesianIndices(actual)[worst])
     @info "close_to_ref: $(length(bad)) of $(length(ok)) elements differ" index=idx actual=actual[worst] expected=expected[worst] relerr=relerr(actual[worst], expected[worst]) rtol atol
     return false
+end
+
+"""
+    check_table(actual::DataFrame, expected::NamedTuple; kwargs...) -> Bool
+
+Same column names in the same order, and every column close (numbers) or
+equal (everything else), using `close_to_ref` with `kwargs`.
+"""
+function check_table(actual, expected::NamedTuple; kwargs...)
+    an = collect(String.(propertynames(actual)))
+    en = collect(String.(keys(expected)))
+    if an != en
+        @info "check_table: columns differ" actual=an expected=en
+        return false
+    end
+    ok = true
+    for name in en
+        a = getproperty(actual, Symbol(name))
+        e = expected[Symbol(name)]
+        good = close_to_ref(a, e; kwargs...)
+        good || @info "check_table: column $name differs"
+        ok &= good
+    end
+    return ok
 end
 
 end # module RefTools

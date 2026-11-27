@@ -9,10 +9,12 @@ that edgeR release.
 This is an unofficial port. It is not affiliated with or endorsed by the edgeR
 authors.
 
-**Status:** early development. Phases 0 and 1 are done: `DGEList`, `cpm`,
-`rpkm`, `aveLogCPM`, `addPriorCount`, `mglmOneGroup`, `normLibSizes` and
-`filterByExpr`, all matching edgeR to machine precision on the reference
-tests. Model fitting comes next. See [PLAN.md](PLAN.md) for the roadmap.
+**Status:** early development. Phases 0–2 are done: `DGEList`, `cpm`,
+`aveLogCPM`, `normLibSizes`, `filterByExpr`, and negative binomial GLMs with
+likelihood ratio tests (`glmFit`, `glmLRT`, `topTags`, `decideTests`), all
+matching edgeR closely on the reference tests. Dispersion estimation
+(`estimateDisp`) comes next, so for now the dispersion must be supplied. See
+[PLAN.md](PLAN.md) for the roadmap.
 
 ```julia
 using EdgeR
@@ -20,6 +22,10 @@ y = DGEList(counts; group=["A", "A", "A", "B", "B", "B"])
 y = getindex(y, filterByExpr(y), :; keep_lib_sizes=false)   # y[keep, , keep.lib.sizes=FALSE]
 y = normLibSizes(y)                 # TMM by default
 logcpm = cpm(y; log=true)
+
+fit = glmFit(y; dispersion=0.1)     # design ~group by default
+lrt = glmLRT(fit)                   # test the last coefficient (groupB)
+topTags(lrt)
 ```
 
 ## Design in brief

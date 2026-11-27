@@ -16,14 +16,18 @@ This is an unofficial port; see the README for credits and the licence.
 """
 module EdgeR
 
-using CategoricalArrays: categorical, droplevels!, levels
-using DataFrames: DataFrame, Not, hcat, nrow, select!
-using LinearAlgebra: ColumnNorm, I, diag, qr
+using CategoricalArrays: categorical, droplevels!, levelcode, levels
+using DataFrames: DataFrame, Not, hcat, names, nrow, select!
+using LinearAlgebra: BLAS, ColumnNorm, I, LAPACK, diag, diagm, qr
+using SpecialFunctions: gamma_inc
 
 export DGEList, getOffset, getNormLibSizes
 export cpm, rpkm, addPriorCount, aveLogCPM
-export mglmOneGroup
+export mglmOneGroup, mglmOneWay, mglmLevenberg, designAsFactor
 export normLibSizes, calcNormFactors, filterByExpr
+export nbinomDeviance, nbinomUnitDeviance, nonEstimable
+export DGEGLM, glmFit, predFC, getDispersion
+export DGELRT, glmLRT, TopTags, topTags, decideTests, p_adjust
 
 """The edgeR release this port tracks and is tested against."""
 const EDGER_VERSION = v"5.0.0"
@@ -34,5 +38,10 @@ include("glm_one_group.jl")
 include("cpm.jl")
 include("normLibSizes.jl")
 include("filterByExpr.jl")
+include("qr.jl")
+include("deviance.jl")
+include("glmfit.jl")
+include("glmLRT.jl")
+include("topTags.jl")
 
 end # module EdgeR

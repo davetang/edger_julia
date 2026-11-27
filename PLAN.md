@@ -37,7 +37,8 @@ porting.
 | Tables and factors | DataFrames.jl for `samples`, `genes` and result tables; CategoricalArrays.jl for `group`, so level order behaves like an R factor |
 | Design matrices | a plain `Matrix`; an optional formula interface later, coding factors like R's `model.matrix` |
 | Plots, file readers | optional package extensions (Makie, HDF5, ...), so the core stays light |
-| Dependencies | stdlib first; then SpecialFunctions/Distributions; Rmath.jl only if distribution tails disagree with R |
+| Dependencies | stdlib first; SpecialFunctions.jl for distribution tails (`gamma_inc` matches R's `pchisq` to 2e-14 relative down to p = 1e-111); Rmath.jl only if a tail disagrees with R |
+| Designs and results | a design is a `Matrix`, or a `DataFrame` whose column names name the coefficients; `DGELRT` wraps its `DGEGLM` and reads its fields through (`lrt.coefficients`); R row names become a `rownames` column in result tables |
 | Order | quasi-likelihood pipeline (phases 2–4) before the classic `exactTest` pipeline |
 | Licence | GPL-2.0-or-later, like edgeR |
 | Hosting | GitHub (`davetang/edger_julia`), CI on GitHub Actions |
@@ -113,11 +114,22 @@ porting.
   `rpkm` and `normLibSizes`); `DGEList` from a data frame with annotation
   columns; `y$design` as a source of the design in `filterByExpr`.
 
-### Phase 2: negative binomial GLM core
-- [ ] `nbinomDeviance` and unit deviances (`compute_nbdev.c`)
-- [ ] `mglmOneWay`, `mglmLevenberg`, `glmFit` (`glm.c`)
-- [ ] `glmLRT`, `topTags` (with `p.adjust` methods), `decideTests`
-- [ ] `designAsFactor`, `nonEstimable`, `contrastAsCoef` (limma)
+### Phase 2: negative binomial GLM core (done)
+- [x] `nbinomDeviance`, `nbinomUnitDeviance` (`compute_nbdev.c`)
+- [x] `glmFit` with the one-way and Levenberg fitters of `glm.c`, `predFC`
+      (`pred_fc.c`), `getDispersion`; `mglmOneWay`, `mglmLevenberg`,
+      `designAsFactor`
+- [x] `glmLRT` (coefficients by index or name, contrasts), `topTags`,
+      `decideTests`, and R's `p.adjust` as `p_adjust`
+- [x] R's LINPACK QR (`dqrdc2`, `qr.qy`) and limma's `nonEstimable`, which
+      `glmLRT`'s contrast reparametrization and the design checks depend on
+- Agreement with R: identical iteration counts and convergence flags;
+  coefficients within 4e-13 relative; LR statistics within 1e-10 absolute;
+  p-values within 7e-12 relative. The deviance of a near-perfect fit is a
+  small difference of large terms, so 1-ulp differences in `log` can show at
+  1e-13 absolute.
+- Not yet: `contrastAsCoef`, `glmFit` on a `DGEGLM`'s `prior.df`, the
+  `nthreads` argument.
 
 ### Phase 3: dispersion estimation
 - [ ] `adjustedProfileLik` (`compute_apl.c`), `maximizeInterpolant`
@@ -166,6 +178,12 @@ porting.
 | `DGEList`: warning that norm factors don't multiply to one | only warns when their log-sum is above 1e-6 (`abs()` wraps the comparison) | warns in both directions | the evident intent; warnings only |
 | Default `group` levels for strings | sorted in the R session's locale | sorted by code point (`"B" < "a"`) | Julia has no locale collation; pass a `CategoricalVector` to fix the order |
 | `normLibSizes` RLE when every gene has a zero | `NA` factors | `NaN` factors | Julia has no `NA` for floats |
+| `glmFit` (Levenberg) for a gene with no counts | `NA` coefficients | `NaN` coefficients | as above |
+| One-way `glmFit` when a group's fit does not converge | uninitialised coefficient, as in `mglmOneGroup` | last iterate | same root cause as the `mglmOneGroup` issue below |
+| `glmLRT` comparison for a design without column names | `character(0)` | `nothing` | |
+| Numbers in contrast labels | `as.character()` (e.g. `1e+05`) | integers plainly, otherwise 15 significant digits | only affects labels |
+| `topTags` when no gene passes `p_value` | an empty `data.frame` | a `TopTags` with an empty table | keeps the return type stable |
+| `decideTests` | a one-column `TestResults` matrix; `NA` for missing p-values | a `Vector{Int}` of -1/0/1; 0 for missing p-values | |
 
 ## Upstream issues found while porting
 
@@ -174,7 +192,9 @@ Worth reporting to the edgeR maintainers:
 - `glm_one_group_vec` (`src/glm.c`) leaves `*beta` unset when the iteration
   hits `maxit`, so `mglmOneGroup` returns the previous gene's coefficient for
   non-converged genes (reproduced with `coef.start = -8` on the simulated
-  data: 7 of 200 genes).
+  data: 7 of 200 genes). `fit_one_way_mat`, used by `glmFit` for one-way
+  designs, reads the same unset value, though with `maxit = 250` it is rarely
+  reached.
 - `normLibSizes.default` with `offset.prior`: all-zero rows are removed from
   `x` but not from `lib.size.matrix`, so later rows are misaligned (R warns
   "longer object length is not a multiple of shorter object length").
