@@ -48,33 +48,35 @@ function compute_adjust_vec(y::AbstractMatrix, mu::AbstractMatrix, design::Matri
     ntag, nlib = size(y)
     ncoef = size(design, 2)
     df, dev, s2 = zeros(ntag), zeros(ntag), zeros(ntag)
-    yr, ur, dr, wr, z, hat = (zeros(nlib) for _ in 1:6)
-    xw = Matrix{Float64}(undef, nlib, ncoef)
-    for tag in 1:ntag
-        getrow!(yr, y, tag); getrow!(ur, mu, tag); getrow!(dr, disp, tag); getrow!(wr, weights, tag)
-        for lib in 1:nlib
-            z[lib] = sqrt(ur[lib] * wr[lib] / (1 + (ur[lib] * dr[lib] / prior)))
-        end
-        for c in 1:ncoef, lib in 1:nlib
-            xw[lib, c] = design[lib, c] * z[lib]
-        end
-        _qr_hat!(hat, xw)
-        d = 0.0
-        f = 0.0
-        for lib in 1:nlib
-            alpha, kappa = compute_weight_negbin(ur[lib], dr[lib], prior / wr[lib])
-            ud = unit_nb_deviance(yr[lib], ur[lib], dr[lib] * wr[lib] / prior)
-            hd = 1.0 - hat[lib]
-            if hd < _QL_THRESHOLD_ZERO
-                ud = 0.0
-                hd = 0.0
+    foreach_chunk(ntag) do rows
+        yr, ur, dr, wr, z, hat = (zeros(nlib) for _ in 1:6)
+        xw = Matrix{Float64}(undef, nlib, ncoef)
+        for tag in rows
+            getrow!(yr, y, tag); getrow!(ur, mu, tag); getrow!(dr, disp, tag); getrow!(wr, weights, tag)
+            for lib in 1:nlib
+                z[lib] = sqrt(ur[lib] * wr[lib] / (1 + (ur[lib] * dr[lib] / prior)))
             end
-            d += (ud * alpha) * wr[lib]
-            f += hd * kappa
+            for c in 1:ncoef, lib in 1:nlib
+                xw[lib, c] = design[lib, c] * z[lib]
+            end
+            _qr_hat!(hat, xw)
+            d = 0.0
+            f = 0.0
+            for lib in 1:nlib
+                alpha, kappa = compute_weight_negbin(ur[lib], dr[lib], prior / wr[lib])
+                ud = unit_nb_deviance(yr[lib], ur[lib], dr[lib] * wr[lib] / prior)
+                hd = 1.0 - hat[lib]
+                if hd < _QL_THRESHOLD_ZERO
+                    ud = 0.0
+                    hd = 0.0
+                end
+                d += (ud * alpha) * wr[lib]
+                f += hd * kappa
+            end
+            dev[tag] = d
+            df[tag] = f
+            s2[tag] = f < _QL_THRESHOLD_ZERO ? 0.0 : d / f
         end
-        dev[tag] = d
-        df[tag] = f
-        s2[tag] = f < _QL_THRESHOLD_ZERO ? 0.0 : d / f
     end
     return (df=df, deviance=dev, s2=s2)
 end

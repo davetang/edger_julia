@@ -38,6 +38,42 @@ colsums(x::AbstractMatrix) = [rsum(view(x, :, j)) for j in axes(x, 2)]
 """R's `rowSums` for a matrix, as a `Vector{Float64}`."""
 rowsums(x::AbstractMatrix) = [rsum(view(x, i, :)) for i in axes(x, 1)]
 
+# Internal switch, for the tests: false runs every chunked loop serially
+const _THREADING = Ref(true)
+
+"""
+    foreach_chunk(f, n; grain=16)
+
+Call `f(range)` on consecutive chunks of `1:n`: as tasks spread over Julia's
+threads when Julia runs with several (`julia -t auto`), otherwise once with
+`1:n`. Gene-wise loops use this where edgeR's C code uses OpenMP. `f` must
+only write the entries of shared outputs that belong to its own range and
+must allocate its own workspaces; then results do not depend on the number
+of threads. The first error raised in a chunk is rethrown as it is, after
+every chunk has finished.
+"""
+function foreach_chunk(f, n::Integer; grain::Integer=16)
+    n <= 0 && return nothing
+    nt = Threads.nthreads()
+    # several chunks per thread, so that slow genes even out
+    nchunks = min(4nt, cld(n, grain))
+    if nt == 1 || nchunks <= 1 || !_THREADING[]
+        f(1:n)
+        return nothing
+    end
+    tasks = [Threads.@spawn f(r) for r in Iterators.partition(1:n, cld(n, nchunks))]
+    err = nothing
+    for t in tasks
+        try
+            wait(t)
+        catch e
+            err === nothing && (err = e isa TaskFailedException ? e.task.exception : e)
+        end
+    end
+    err === nothing || throw(err)
+    return nothing
+end
+
 """
     rquantile(x, p)
 

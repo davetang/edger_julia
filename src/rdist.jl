@@ -217,28 +217,14 @@ const _PN_Q = (1.28426009614491121, 0.468238212480865118, 0.0659881378689285515,
 R's `pnorm` (`pnorm_both`, Cody's algorithm), for a normal with `mean` and
 `sd`.
 """
-function rpnorm(x::Real; mean::Real=0.0, sd::Real=1.0, lower_tail::Bool=true, log_p::Bool=false)
-    x = (Float64(x) - mean) / sd
+function rpnorm(x0::Real; mean::Real=0.0, sd::Real=1.0, lower_tail::Bool=true, log_p::Bool=false)
+    x = (Float64(x0) - mean) / sd
     isnan(x) && return NaN
     isinf(x) && return x < 0 ? _dt0(lower_tail, log_p) : _dt1(lower_tail, log_p)
     lower, upper = lower_tail, !lower_tail
     cum = ccum = 0.0
     y = abs(x)
-    # R's do_del: exp(-x^2/2) with x^2 split for accuracy
-    function do_del(X, temp)
-        xsq = trunc(X * 16) / 16
-        del = (X - xsq) * (X + xsq)
-        if log_p
-            c = (-xsq * ldexp(xsq, -1)) - ldexp(del, -1) + log(temp)
-            cc = ((lower && x > 0) || (upper && x <= 0)) ?
-                 log1p(-exp(-xsq * ldexp(xsq, -1)) * exp(-ldexp(del, -1)) * temp) : 0.0
-        else
-            c = exp(-xsq * ldexp(xsq, -1)) * exp(-ldexp(del, -1)) * temp
-            cc = 1.0 - c
-        end
-        x > 0 && ((c, cc) = (cc, c))      # swap_tail
-        return c, cc
-    end
+    do_del(X, temp) = _pnorm_do_del(X, temp, x, log_p, lower, upper)
     if y <= 0.67448975
         if y > eps(Float64) * 0.5
             xsq = x * x
@@ -283,6 +269,23 @@ function rpnorm(x::Real; mean::Real=0.0, sd::Real=1.0, lower_tail::Bool=true, lo
 end
 
 const _M_1_SQRT_2PI = 0.398942280401432677939946059934
+
+# R's do_del in pnorm_both: exp(-X^2/2) times temp, with X^2 split for
+# accuracy, for the tail of x
+function _pnorm_do_del(X::Float64, temp::Float64, x::Float64, log_p::Bool, lower::Bool, upper::Bool)
+    xsq = trunc(X * 16) / 16
+    del = (X - xsq) * (X + xsq)
+    if log_p
+        c = (-xsq * ldexp(xsq, -1)) - ldexp(del, -1) + log(temp)
+        cc = ((lower && x > 0) || (upper && x <= 0)) ?
+             log1p(-exp(-xsq * ldexp(xsq, -1)) * exp(-ldexp(del, -1)) * temp) : 0.0
+    else
+        c = exp(-xsq * ldexp(xsq, -1)) * exp(-ldexp(del, -1)) * temp
+        cc = 1.0 - c
+    end
+    x > 0 && ((c, cc) = (cc, c))      # swap_tail
+    return c, cc
+end
 
 """
     rdnorm(x)

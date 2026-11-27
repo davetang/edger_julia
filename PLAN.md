@@ -287,10 +287,32 @@ porting.
 - [ ] Out of scope unless needed: `processAmplicons`, Seurat and
       SummarizedExperiment interop, `goana`/`kegga`
 
-### After v0.1: performance
-- [ ] Benchmark against R on about 20k genes x 50 samples
-- [ ] Multithreading over genes (edgeR 5 has `nthreads` in the GLM,
-      dispersion and QL code)
+### After v0.1: performance (done)
+- [x] Benchmark against R on 20k genes x 50 samples (`bench/`, results in
+      [bench/README.md](bench/README.md)). Single-threaded the totals are
+      about the same (EdgeR.jl 16.4 s, edgeR 15.9 s): 1.1-1.4x slower in the
+      GLM steps, with identical iteration counts, faster in `normLibSizes`
+      and the classic pipeline. Profiling found no hot spot: the per-gene
+      Levenberg fits and NB deviances do the same arithmetic as edgeR's C.
+      Bounds checks were removed from the innermost loops.
+- [x] Multithreading over genes: `foreach_chunk` runs gene-wise loops as
+      tasks on Julia's threads (`julia -t N`), with per-chunk workspaces:
+      the GLM fits (Levenberg, one-way, starting values), `mglmOneGroup`
+      (so `aveLogCPM`), the adjusted profile likelihood (so `estimateDisp`
+      and `glmQLFit`'s dispersion), the QL adjusted deviances,
+      `q2qnbinom`, `condLogLikDerSize` and the exact tests. On 6 cores the
+      pipeline takes 4.2 s against edgeR's 13.8 s with `nthreads = 6`
+      (edgeR threads only `glmFit` and `glmQLFit`). Results are bit for bit
+      the same for any number of threads (`test/test_threads.jl`; CI runs
+      the tests with 2 threads). Two pitfalls found on the way: LAPACK's
+      `dorm2r` writes to `A` while it works, so chunks cannot share a QR;
+      and a variable assigned both in a function and in a closure inside it
+      is one shared variable, so the closures must not reuse names (a scan
+      for `Core.Box` in the lowered code checks this).
+- [x] Time to first result: a PrecompileTools workload (`src/precompile.jl`)
+      caches the common pipelines, cutting the first run of the benchmark
+      steps from 53 s of compilation to 2.5 s. Precompiling the package
+      takes about 50 s once.
 
 ## Deviations from edgeR
 
@@ -334,6 +356,7 @@ porting.
 | `plotMDS(method = "bcv")` | the older BCV distance, scheduled for removal | not ported (`ArgumentError`) | |
 | `plotMDS` coordinates | eigenvectors as LAPACK returns them | the same, but an axis may come out flipped | the sign LAPACK gives an eigenvector can change with last-bit rounding (different OpenBLAS kernels); tested up to sign |
 | `plotSmear` axis label for a `DGEList` | `"logFC : B-A "` (trailing space from `paste=""`) | `"logFC : B-A"` | |
+| `nthreads` (`glmFit`, `glmQLFit`, `aveLogCPM`, ...) | an argument, default 1; OpenMP threads in the C code of those functions | not an argument: every gene-wise loop uses Julia's threads (`julia -t N`), including `estimateDisp` and the exact tests | results do not depend on the number of threads |
 | `plotSpliceDGE`, `plotSplice` with an unknown `geneid` | not caught (`which(...)[1]` is `NA`, so `length()` is 1); fails later | `ArgumentError` | |
 
 ## Upstream issues found while porting

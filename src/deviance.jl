@@ -33,8 +33,10 @@ end
 
 """Weighted sum of unit deviances over one gene's libraries (edgeR's `nb_deviance_sum`)."""
 function nb_deviance_sum(y, mu, disp, w)
+    n = length(y)
+    length(mu) == length(disp) == length(w) == n || throw(DimensionMismatch("nb_deviance_sum"))
     s = 0.0
-    for i in eachindex(y)
+    @inbounds for i in 1:n
         s += w[i] * unit_nb_deviance(Float64(y[i]), Float64(mu[i]), Float64(disp[i]))
     end
     return s

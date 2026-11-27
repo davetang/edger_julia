@@ -9,3 +9,6 @@ Manifest-v*.toml
 # R session leftovers
 .Rhistory
 .RData
+
+# Simulated benchmark data (bench/make_data.R)
+/bench/data/

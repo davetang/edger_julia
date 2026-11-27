@@ -41,24 +41,26 @@ function q2qnbinom(x::AbstractMatrix{<:Real}, input_mean::AbstractMatrix{<:Real}
     d = expand(dispersion, nr, nc; byrow=false)
     out = Matrix{Float64}(undef, nr, nc)
     eps = 1e-14
-    for j in 1:nc, i in 1:nr
-        xi = Float64(x[i, j])
-        im = Float64(input_mean[i, j])
-        om = Float64(output_mean[i, j])
-        if im < eps || om < eps
-            im += 0.25
-            om += 0.25
+    foreach_chunk(nr) do rows
+        for j in 1:nc, i in rows
+            xi = Float64(x[i, j])
+            im = Float64(input_mean[i, j])
+            om = Float64(output_mean[i, j])
+            if im < eps || om < eps
+                im += 0.25
+                om += 0.25
+            end
+            ri = 1 + d[i, j] * im
+            vi = im * ri
+            ro = 1 + d[i, j] * om
+            vo = om * ro
+            upper = xi >= im
+            p1 = rpnorm(xi; mean=im, sd=sqrt(vi), lower_tail=!upper, log_p=true)
+            p2 = rpgamma(xi, im / ri, ri; lower_tail=!upper, log_p=true)
+            q1 = rqnorm(p1; mean=om, sd=sqrt(vo), lower_tail=!upper, log_p=true)
+            q2 = rqgamma(p2, om / ro, ro; lower_tail=!upper, log_p=true)
+            out[i, j] = (q1 + q2) / 2
         end
-        ri = 1 + d[i, j] * im
-        vi = im * ri
-        ro = 1 + d[i, j] * om
-        vo = om * ro
-        upper = xi >= im
-        p1 = rpnorm(xi; mean=im, sd=sqrt(vi), lower_tail=!upper, log_p=true)
-        p2 = rpgamma(xi, im / ri, ri; lower_tail=!upper, log_p=true)
-        q1 = rqnorm(p1; mean=om, sd=sqrt(vo), lower_tail=!upper, log_p=true)
-        q2 = rqgamma(p2, om / ro, ro; lower_tail=!upper, log_p=true)
-        out[i, j] = (q1 + q2) / 2
     end
     return out
 end
@@ -135,19 +137,22 @@ function condLogLikDerSize(y::AbstractVecOrMat{<:Real}, r; der::Integer=1)
     Y = y isa AbstractVector ? reshape(Float64.(y), 1, :) : Matrix{Float64}(y)
     ntags, n = size(Y)
     rv = r isa Real ? fill(Float64(r), ntags) : Float64.(r)
+    der in (0, 1, 2) || throw(ArgumentError("der must be 0, 1 or 2"))
     out = zeros(ntags)
-    for i in 1:ntags
-        m = rsum(view(Y, i, :)) / n
-        ri = rv[i]
-        if der == 0
-            out[i] = rsum(rlgammafn.(view(Y, i, :) .+ ri)) + rlgammafn(n * ri) - rlgammafn(n * (m + ri)) - n * rlgammafn(ri)
-        elseif der == 1
-            out[i] = rsum(digamma.(view(Y, i, :) .+ ri)) + n * digamma(n * ri) - n * digamma(n * (m + ri)) - n * digamma(ri)
-        elseif der == 2
-            out[i] = rsum(trigamma.(view(Y, i, :) .+ ri)) + n^2 * trigamma(n * ri) - n^2 * trigamma(n * (m + ri)) -
-                     n * trigamma(ri)
-        else
-            throw(ArgumentError("der must be 0, 1 or 2"))
+    foreach_chunk(ntags) do rows
+        for i in rows
+            m = rsum(view(Y, i, :)) / n
+            ri = rv[i]
+            if der == 0
+                out[i] = rsum(rlgammafn(v + ri) for v in view(Y, i, :)) + rlgammafn(n * ri) - rlgammafn(n * (m + ri)) -
+                         n * rlgammafn(ri)
+            elseif der == 1
+                out[i] = rsum(digamma(v + ri) for v in view(Y, i, :)) + n * digamma(n * ri) - n * digamma(n * (m + ri)) -
+                         n * digamma(ri)
+            else
+                out[i] = rsum(trigamma(v + ri) for v in view(Y, i, :)) + n^2 * trigamma(n * ri) -
+                         n^2 * trigamma(n * (m + ri)) - n * trigamma(ri)
+            end
         end
     end
     return out
@@ -470,17 +475,19 @@ function exactTestDoubleTail(y1::AbstractMatrix, y2::AbstractMatrix; dispersion=
     any(pois) && (pvals[pois] = binomTest(s1[pois], s2[pois]; p=n1 / (n1 + n2)))
     big = (s1 .> big_count) .& (s2 .> big_count)
     any(big) && (pvals[big] = exactTestBetaApprox(y1[big, :], y2[big, :]; dispersion=disp[big]))
-    for g in 1:ntags
-        (pois[g] || big[g]) && continue
-        left = s1[g] < mu1[g]
-        right = s1[g] > mu1[g]
-        (left || right) || continue
-        p_bot = rdnbinom_mu(s[g], (n1 + n2) / disp[g], s[g])
-        size1 = n1 / disp[g]
-        size2 = n2 / disp[g]
-        xs = left ? (0:Int(s1[g])) : (Int(s1[g]):Int(s[g]))
-        p_top = [rdnbinom_mu(x, size1, mu1[g]) * rdnbinom_mu(s[g] - x, size2, mu2[g]) for x in xs]
-        pvals[g] = 2 * rsum(p_top) / p_bot
+    foreach_chunk(ntags) do rows
+        for g in rows
+            (pois[g] || big[g]) && continue
+            left = s1[g] < mu1[g]
+            right = s1[g] > mu1[g]
+            (left || right) || continue
+            p_bot = rdnbinom_mu(s[g], (n1 + n2) / disp[g], s[g])
+            size1 = n1 / disp[g]
+            size2 = n2 / disp[g]
+            xs = left ? (0:Int(s1[g])) : (Int(s1[g]):Int(s[g]))
+            p_top = [rdnbinom_mu(x, size1, mu1[g]) * rdnbinom_mu(s[g] - x, size2, mu2[g]) for x in xs]
+            pvals[g] = 2 * rsum(p_top) / p_bot
+        end
     end
     return min.(pvals, 1)
 end
@@ -506,13 +513,15 @@ function exactTestBySmallP(y1::AbstractMatrix, y2::AbstractMatrix; dispersion=0)
     disp = dispersion isa Real ? fill(Float64(dispersion), ntags) : Float64.(dispersion)
     r = 1 ./ disp
     pvals = ones(ntags)
-    for i in 1:ntags
-        N[i] == 0 && continue
-        ind = 0:Int(N[i])
-        p_top = [rdnbinom_mu(k, n1 * r[i], n1 * mu[i]) * rdnbinom_mu(N[i] - k, n2 * r[i], n2 * mu[i]) for k in ind]
-        p_obs = rdnbinom_mu(sum1[i], n1 * r[i], n1 * mu[i]) * rdnbinom_mu(sum2[i], n2 * r[i], n2 * mu[i])
-        p_bot = rdnbinom_mu(N[i], (n1 + n2) * r[i], (n1 + n2) * mu[i])
-        pvals[i] = rsum(p_top[p_top .<= p_obs] ./ p_bot)
+    foreach_chunk(ntags) do rows
+        for i in rows
+            N[i] == 0 && continue
+            ind = 0:Int(N[i])
+            p_top = [rdnbinom_mu(k, n1 * r[i], n1 * mu[i]) * rdnbinom_mu(N[i] - k, n2 * r[i], n2 * mu[i]) for k in ind]
+            p_obs = rdnbinom_mu(sum1[i], n1 * r[i], n1 * mu[i]) * rdnbinom_mu(sum2[i], n2 * r[i], n2 * mu[i])
+            p_bot = rdnbinom_mu(N[i], (n1 + n2) * r[i], (n1 + n2) * mu[i])
+            pvals[i] = rsum(p_top[p_top .<= p_obs] ./ p_bot)
+        end
     end
     # edgeR 5.0.0 returns min(pvals, 1), a single number; pmin is meant
     return min.(pvals, 1)
@@ -539,35 +548,37 @@ function exactTestByDeviance(y1::AbstractMatrix, y2::AbstractMatrix; dispersion=
     length(disp) == ntags || throw(DimensionMismatch("dispersion does not match the number of rows"))
     pvals = ones(ntags)
     nlib = n1 + n2
-    for tag in 1:ntags
-        sum1[tag] == 0 && sum2[tag] == 0 && continue
-        # exact_test_by_dev.c
-        stotal = sum1[tag] + sum2[tag]
-        mu = stotal / nlib
-        mu1, mu2 = mu * n1, mu * n2
-        r1, r2 = n1 / disp[tag], n2 / disp[tag]
-        p = r1 / (r1 + mu1)
-        phi1, phi2 = 1 / r1, 1 / r2
-        obsdev = unit_nb_deviance(Float64(sum1[tag]), mu1, phi1) + unit_nb_deviance(Float64(sum2[tag]), mu2, phi2)
-        pv = 0.0
-        j = 0
-        while j <= stotal
-            if obsdev <= unit_nb_deviance(Float64(j), mu1, phi1) + unit_nb_deviance(Float64(stotal - j), mu2, phi2)
-                pv += rdnbinom(j, r1, p) * rdnbinom(stotal - j, r2, p)
-            else
-                break
+    foreach_chunk(ntags) do rows
+        for tag in rows
+            sum1[tag] == 0 && sum2[tag] == 0 && continue
+            # exact_test_by_dev.c
+            stotal = sum1[tag] + sum2[tag]
+            mu = stotal / nlib
+            mu1, mu2 = mu * n1, mu * n2
+            r1, r2 = n1 / disp[tag], n2 / disp[tag]
+            p = r1 / (r1 + mu1)
+            phi1, phi2 = 1 / r1, 1 / r2
+            obsdev = unit_nb_deviance(Float64(sum1[tag]), mu1, phi1) + unit_nb_deviance(Float64(sum2[tag]), mu2, phi2)
+            pv = 0.0
+            j = 0
+            while j <= stotal
+                if obsdev <= unit_nb_deviance(Float64(j), mu1, phi1) + unit_nb_deviance(Float64(stotal - j), mu2, phi2)
+                    pv += rdnbinom(j, r1, p) * rdnbinom(stotal - j, r2, p)
+                else
+                    break
+                end
+                j += 1
             end
-            j += 1
-        end
-        for k in 0:(stotal - j)
-            if obsdev <= unit_nb_deviance(Float64(k), mu2, phi2) + unit_nb_deviance(Float64(stotal - k), mu1, phi1)
-                pv += rdnbinom(k, r2, p) * rdnbinom(stotal - k, r1, p)
-            else
-                break
+            for k in 0:(stotal - j)
+                if obsdev <= unit_nb_deviance(Float64(k), mu2, phi2) + unit_nb_deviance(Float64(stotal - k), mu1, phi1)
+                    pv += rdnbinom(k, r2, p) * rdnbinom(stotal - k, r1, p)
+                else
+                    break
+                end
             end
+            totalr = r1 + r2
+            pvals[tag] = pv / rdnbinom(stotal, totalr, totalr / (totalr + mu1 + mu2))
         end
-        totalr = r1 + r2
-        pvals[tag] = pv / rdnbinom(stotal, totalr, totalr / (totalr + mu1 + mu2))
     end
     return min.(pvals, 1)
 end

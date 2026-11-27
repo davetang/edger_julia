@@ -79,20 +79,22 @@ function fit_one_way(y, offsets, disp, weights, group::Vector{Int}, ngroups::Int
     ntag, nlib = size(y)
     members = [findall(==(g), group) for g in 1:ngroups]
     coef = Matrix{Float64}(undef, ntag, ngroups)
-    conv = falses(ntag, ngroups)
-    ys, os, ds, wsub = (Vector{Float64}(undef, nlib) for _ in 1:4)
-    for i in 1:ntag, g in 1:ngroups
-        libs = members[g]
-        k = length(libs)
-        for (m, lib) in enumerate(libs)
-            ys[m] = y[i, lib]
-            os[m] = offsets[i, lib]
-            ds[m] = disp[i, lib]
-            wsub[m] = weights[i, lib]
+    conv = Matrix{Bool}(undef, ntag, ngroups)
+    foreach_chunk(ntag) do rows
+        ys, os, ds, wsub = (Vector{Float64}(undef, nlib) for _ in 1:4)
+        for i in rows, g in 1:ngroups
+            libs = members[g]
+            k = length(libs)
+            for (m, lib) in enumerate(libs)
+                ys[m] = y[i, lib]
+                os[m] = offsets[i, lib]
+                ds[m] = disp[i, lib]
+                wsub[m] = weights[i, lib]
+            end
+            start = coef_start === nothing ? NaN : coef_start[i, g]
+            coef[i, g], conv[i, g] = glm_one_group(view(ys, 1:k), view(os, 1:k), view(ds, 1:k),
+                                                   view(wsub, 1:k), maxit, tol, start)
         end
-        start = coef_start === nothing ? NaN : coef_start[i, g]
-        coef[i, g], conv[i, g] = glm_one_group(view(ys, 1:k), view(os, 1:k), view(ds, 1:k),
-                                               view(wsub, 1:k), maxit, tol, start)
     end
     return coef, conv
 end
@@ -117,9 +119,8 @@ function leven_start(y, offsets, disp, weights, design::Matrix{Float64}, use_nul
     ntag, nlib = size(y)
     ncoef = size(design, 2)
     beta = Matrix{Float64}(undef, ntag, ncoef)
-    yrow, orow, drow, wrow, effects = (Vector{Float64}(undef, nlib) for _ in 1:5)
 
-    function solve!(i, A, tau)
+    function solve!(i, A, tau, effects)
         LAPACK.ormqr!('L', 'T', A, tau, effects)
         LAPACK.trtrs!('U', 'N', 'N', view(A, 1:ncoef, 1:ncoef), view(effects, 1:ncoef))
         for c in 1:ncoef
@@ -127,38 +128,50 @@ function leven_start(y, offsets, disp, weights, design::Matrix{Float64}, use_nul
         end
     end
 
+    # The QR of the design is computed once, but each chunk needs its own
+    # copy: LAPACK's dorm2r writes to the diagonal of A while it works
     if use_null
-        A, tau = LAPACK.geqrf!(copy(design))
-        for i in 1:ntag
-            getrow!(yrow, y, i); getrow!(orow, offsets, i)
-            getrow!(drow, disp, i); getrow!(wrow, weights, i)
-            sum_weight = 0.0
-            sum_exprs = 0.0
-            for j in 1:nlib
-                curN = exp(orow[j])
-                curweight = wrow[j] * curN / (1 + drow[j] * curN)
-                sum_exprs += yrow[j] * curweight / curN
-                sum_weight += curweight
+        A0, tau0 = LAPACK.geqrf!(copy(design))
+        foreach_chunk(ntag) do rows
+            A = copy(A0)
+            yrow, orow, drow, wrow, effects = (Vector{Float64}(undef, nlib) for _ in 1:5)
+            for i in rows
+                getrow!(yrow, y, i); getrow!(orow, offsets, i)
+                getrow!(drow, disp, i); getrow!(wrow, weights, i)
+                sum_weight = 0.0
+                sum_exprs = 0.0
+                for j in 1:nlib
+                    curN = exp(orow[j])
+                    curweight = wrow[j] * curN / (1 + drow[j] * curN)
+                    sum_exprs += yrow[j] * curweight / curN
+                    sum_weight += curweight
+                end
+                fill!(effects, log(sum_exprs / sum_weight))
+                solve!(i, A, tau0, effects)
             end
-            fill!(effects, log(sum_exprs / sum_weight))
-            solve!(i, A, tau)
         end
     else
         delta = min(maximum(y), 1 / 6)
         repeated = weights isa ExpandedMatrix && rowrepeated(weights)
         weighted(w) = [design[r, c] * sqrt(w[r]) for r in 1:nlib, c in 1:ncoef]
-        A, tau = repeated ? LAPACK.geqrf!(weighted(getrow!(wrow, weights, 1))) : (nothing, nothing)
-        for i in 1:ntag
-            getrow!(yrow, y, i); getrow!(orow, offsets, i)
-            getrow!(drow, disp, i); getrow!(wrow, weights, i)
-            repeated || ((A, tau) = LAPACK.geqrf!(weighted(wrow)))
-            for j in 1:nlib
-                yrow[j] = log(max(delta, yrow[j])) - orow[j]
+        A1, tau1 = repeated ? LAPACK.geqrf!(weighted(getrow!(Vector{Float64}(undef, nlib), weights, 1))) :
+                   (nothing, nothing)
+        foreach_chunk(ntag) do rows
+            Ac = repeated ? copy(A1) : nothing
+            yrow, orow, drow, wrow, effects = (Vector{Float64}(undef, nlib) for _ in 1:5)
+            for i in rows
+                getrow!(yrow, y, i); getrow!(orow, offsets, i)
+                getrow!(drow, disp, i); getrow!(wrow, weights, i)
+                local A, tau
+                A, tau = repeated ? (Ac, tau1) : LAPACK.geqrf!(weighted(wrow))
+                for j in 1:nlib
+                    yrow[j] = log(max(delta, yrow[j])) - orow[j]
+                end
+                for j in 1:nlib
+                    effects[j] = yrow[j] * sqrt(wrow[j])
+                end
+                solve!(i, A, tau, effects)
             end
-            for j in 1:nlib
-                effects[j] = yrow[j] * sqrt(wrow[j])
-            end
-            solve!(i, A, tau)
         end
     end
     return beta
@@ -175,7 +188,8 @@ end
 # Upper triangle of X'WX (edgeR's compute_xtwx)
 function compute_xtwx!(out::Matrix{Float64}, X::Matrix{Float64}, W::Vector{Float64})
     nlib, nvar = size(X)
-    for c1 in 1:nvar, c2 in 1:c1
+    (size(out, 1) >= nvar && size(out, 2) >= nvar && length(W) >= nlib) || throw(DimensionMismatch("compute_xtwx!"))
+    @inbounds for c1 in 1:nvar, c2 in 1:c1
         s = 0.0
         for lib in 1:nlib
             s += X[lib, c1] * X[lib, c2] * W[lib]
@@ -215,6 +229,9 @@ function fit_leven!(beta::Vector{Float64}, mu::Vector{Float64}, y::Vector{Float6
     ridiculously_low_value = 1e-100
     nlib, ncoef = size(design)
     (; zwpt, drvt, dl, db, xtwx, xtwc, nbt, nmu) = ws
+    # the loops below index within these sizes (checked once here)
+    (length(beta) == length(dl) == ncoef && length(mu) == length(y) == length(offset) == length(disp) ==
+     length(w) == length(zwpt) == nlib) || throw(DimensionMismatch("fit_leven!: inconsistent sizes"))
 
     ymax = 0.0
     for v in y
@@ -232,7 +249,7 @@ function fit_leven!(beta::Vector{Float64}, mu::Vector{Float64}, y::Vector{Float6
     lambda = 0.0
     iter = 0
     failed = false
-    while (iter += 1) <= maxit
+    @inbounds while (iter += 1) <= maxit
         # Working weights, X'WX (the Fisher information) and the score dl
         for lib in 1:nlib
             cur_mu = mu[lib]
@@ -321,8 +338,7 @@ function fit_glm(y::AbstractMatrix, offsets, disp, weights, design::Matrix{Float
     mu = Matrix{Float64}(undef, ntag, nlib)
     dev = Vector{Float64}(undef, ntag)
     iter = zeros(Int, ntag)
-    failed = falses(ntag)
-    yrow, orow, drow, wrow, murow = (Vector{Float64}(undef, nlib) for _ in 1:5)
+    failed = zeros(Bool, ntag)
 
     group, ngroups = groups_from_design(design)
     if ngroups == ncoef
@@ -332,8 +348,12 @@ function fit_glm(y::AbstractMatrix, offsets, disp, weights, design::Matrix{Float
         gcoef, conv = fit_one_way(y, offsets, disp, weights, group, ngroups, maxit, tol, start)
         failed .= .!vec(all(conv; dims=2))
         mu .= one_way_fitted(gcoef, offsets, group)
-        for i in 1:ntag
-            dev[i] = nb_deviance_sum(getrow!(yrow, y, i), view(mu, i, :), getrow!(drow, disp, i), getrow!(wrow, weights, i))
+        foreach_chunk(ntag) do rows
+            yrow, drow, wrow = (Vector{Float64}(undef, nlib) for _ in 1:3)
+            for i in rows
+                dev[i] = nb_deviance_sum(getrow!(yrow, y, i), view(mu, i, :), getrow!(drow, disp, i),
+                                         getrow!(wrow, weights, i))
+            end
         end
         # Group means to design coefficients: solve designunique * X = gcoef'
         rhs = Matrix{Float64}(gcoef')
@@ -345,17 +365,24 @@ function fit_glm(y::AbstractMatrix, offsets, disp, weights, design::Matrix{Float
 
     beta = coef_start === nothing ? leven_start(y, offsets, disp, weights, design, true) :
            Matrix{Float64}(coef_start)
-    ws = LevenWork(nlib, ncoef)
-    b = Vector{Float64}(undef, ncoef)
-    for i in 1:ntag
-        getrow!(yrow, y, i); getrow!(orow, offsets, i)
-        getrow!(drow, disp, i); getrow!(wrow, weights, i)
-        for c in 1:ncoef
-            b[c] = beta[i, c]
+    foreach_chunk(ntag) do rows
+        ws = LevenWork(nlib, ncoef)
+        b = Vector{Float64}(undef, ncoef)
+        yrow, orow, drow, wrow, murow = (Vector{Float64}(undef, nlib) for _ in 1:5)
+        for i in rows
+            getrow!(yrow, y, i); getrow!(orow, offsets, i)
+            getrow!(drow, disp, i); getrow!(wrow, weights, i)
+            for c in 1:ncoef
+                b[c] = beta[i, c]
+            end
+            dev[i], iter[i], failed[i] = fit_leven!(b, murow, yrow, orow, drow, wrow, design, maxit, tol, ws)
+            for c in 1:ncoef
+                coef[i, c] = b[c]
+            end
+            for j in 1:nlib
+                mu[i, j] = murow[j]
+            end
         end
-        dev[i], iter[i], failed[i] = fit_leven!(b, murow, yrow, orow, drow, wrow, design, maxit, tol, ws)
-        coef[i, :] .= b
-        mu[i, :] .= murow
     end
     return (coefficients=coef, fitted_values=mu, deviance=dev, iter=iter,
             failed=Vector{Bool}(failed), method="levenberg")

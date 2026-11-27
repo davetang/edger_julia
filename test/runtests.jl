@@ -63,4 +63,7 @@ using .RefTools
     @testset "plot values" begin
         include("test_plots.jl")
     end
+    @testset "threads" begin
+        include("test_threads.jl")
+    end
 end

@@ -25,53 +25,55 @@ function compute_apl(y, mu, disp, weights, design::Matrix{Float64}, adjust::Bool
     ntag, nlib = size(y)
     nvar = size(design, 2)
     out = zeros(ntag)
-    zwpt = zeros(nlib)
-    xtwx = zeros(nvar, nvar)
     low_value = 1e-10
     log_low_value = log(1e-10)
-    for tag in 1:ntag
-        s = 0.0
-        for lib in 1:nlib
-            u = mu[tag, lib]
-            if u == 0
-                adjust && (zwpt[lib] = 0.0)
-                continue    # zero mean only with a zero count: log-likelihood 0
-            end
-            # each y is an average of 'weights' counts: work with the sums
-            curw = weights[tag, lib]
-            curu = u * curw
-            cury = y[tag, lib] * curw
-            curd = disp[tag, lib] / curw
-            loglik = if curd > 0
-                r = 1 / curd
-                logmur = log(curu + r)
-                cury * log(curu) - cury * logmur + r * log(r) - r * logmur + loggamma(cury + r) - loggamma(cury + 1) - loggamma(r)
-            else
-                cury * log(curu) - curu - loggamma(cury + 1)
-            end
-            s += loglik
-            adjust && (zwpt[lib] = curu / (1 + curd * curu))
-        end
-        if adjust
-            adj = 0.0
-            if nvar == 1
-                for lib in 1:nlib
-                    adj += zwpt[lib]
+    foreach_chunk(ntag) do rows
+        zwpt = zeros(nlib)
+        xtwx = zeros(nvar, nvar)
+        for tag in rows
+            s = 0.0
+            for lib in 1:nlib
+                u = mu[tag, lib]
+                if u == 0
+                    adjust && (zwpt[lib] = 0.0)
+                    continue    # zero mean only with a zero count: log-likelihood 0
                 end
-                adj = log(abs(adj)) / 2
-            else
-                fill!(xtwx, 0.0)
-                compute_xtwx!(xtwx, design, zwpt)
-                A, _, info = LAPACK.sytrf!('U', xtwx)
-                info < 0 && throw(ErrorException("LDL factorization failed for XtWX."))
-                for i in 1:nvar
-                    cur = A[i, i]
-                    adj = cur < low_value ? adj + log_low_value : adj + log(cur) * 0.5
+                # each y is an average of 'weights' counts: work with the sums
+                curw = weights[tag, lib]
+                curu = u * curw
+                cury = y[tag, lib] * curw
+                curd = disp[tag, lib] / curw
+                loglik = if curd > 0
+                    r = 1 / curd
+                    logmur = log(curu + r)
+                    cury * log(curu) - cury * logmur + r * log(r) - r * logmur + loggamma(cury + r) - loggamma(cury + 1) - loggamma(r)
+                else
+                    cury * log(curu) - curu - loggamma(cury + 1)
                 end
+                s += loglik
+                adjust && (zwpt[lib] = curu / (1 + curd * curu))
             end
-            s -= adj
+            if adjust
+                adj = 0.0
+                if nvar == 1
+                    for lib in 1:nlib
+                        adj += zwpt[lib]
+                    end
+                    adj = log(abs(adj)) / 2
+                else
+                    fill!(xtwx, 0.0)
+                    compute_xtwx!(xtwx, design, zwpt)
+                    A, _, info = LAPACK.sytrf!('U', xtwx)
+                    info < 0 && throw(ErrorException("LDL factorization failed for XtWX."))
+                    for i in 1:nvar
+                        cur = A[i, i]
+                        adj = cur < low_value ? adj + log_low_value : adj + log(cur) * 0.5
+                    end
+                end
+                s -= adj
+            end
+            out[tag] = s
         end
-        out[tag] = s
     end
     return out
 end

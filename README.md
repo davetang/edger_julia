@@ -9,7 +9,7 @@ that edgeR release.
 This is an unofficial port. It is not affiliated with or endorsed by the edgeR
 authors.
 
-**Status:** early development; Phases 0–6 are done.
+**Status:** early development; Phases 0–6 and the performance work are done.
 Ported: `DGEList`, `cpm`, `aveLogCPM`, `normLibSizes`, `filterByExpr`,
 negative binomial GLMs with likelihood ratio tests (`glmFit`, `glmLRT`,
 `topTags`, `decideTests`), dispersion estimation (`estimateDisp`, with or
@@ -58,6 +58,16 @@ y = estimateDisp(y)                 # no design: classic mode
 et = exactTest(y)                   # group B relative to group A
 topTags(et)
 ```
+
+## Performance
+
+Gene-wise computations run on Julia's threads: start Julia with `-t auto`
+(or set `JULIA_NUM_THREADS`) to use them. Results are the same for any
+number of threads. On 20,000 genes x 50 libraries the main pipelines take
+16 s on one thread, about as long as edgeR, and 4.2 s on six cores, where
+edgeR with `nthreads = 6` takes 13.8 s; see [bench/README.md](bench/README.md).
+The common pipelines are compiled when the package is precompiled, so the
+first call in a session is quick.
 
 ## Design in brief
 

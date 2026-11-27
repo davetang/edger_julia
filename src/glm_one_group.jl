@@ -85,19 +85,18 @@ function mglmOneGroup(y::AbstractMatrix{<:Real}; dispersion=0, offset=0, weights
     length(start) == nr || throw(DimensionMismatch("length(coef_start) must match nrow(y)"))
 
     coef = Vector{Float64}(undef, nr)
-    nfail = 0
-    yptr = Vector{Float64}(undef, nc)
-    optr = similar(yptr)
-    dptr = similar(yptr)
-    wptr = similar(yptr)
-    for i in 1:nr
-        getrow!(yptr, y, i)
-        getrow!(optr, offsets, i)
-        getrow!(dptr, disp, i)
-        getrow!(wptr, w, i)
-        coef[i], conv = glm_one_group(yptr, optr, dptr, wptr, maxit, tol, start[i])
-        conv || (nfail += 1)
+    conv = Vector{Bool}(undef, nr)
+    foreach_chunk(nr) do rows
+        yptr, optr, dptr, wptr = (Vector{Float64}(undef, nc) for _ in 1:4)
+        for i in rows
+            getrow!(yptr, y, i)
+            getrow!(optr, offsets, i)
+            getrow!(dptr, disp, i)
+            getrow!(wptr, w, i)
+            coef[i], conv[i] = glm_one_group(yptr, optr, dptr, wptr, maxit, tol, start[i])
+        end
     end
+    nfail = count(!, conv)
     verbose && nfail > 0 && @warn "max iterations exceeded for $nfail tags"
     return coef
 end
