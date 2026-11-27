@@ -19,7 +19,7 @@ module EdgeR
 using CategoricalArrays: categorical, droplevels!, levelcode, levels
 using DataFrames: DataFrame, Not, hcat, names, nrow, select!
 using LinearAlgebra: BLAS, ColumnNorm, I, LAPACK, diag, diagm, qr
-using SpecialFunctions: gamma_inc
+using SpecialFunctions: beta_inc, gamma_inc, loggamma, polygamma, trigamma
 
 export DGEList, getOffset, getNormLibSizes
 export cpm, rpkm, addPriorCount, aveLogCPM
@@ -28,6 +28,10 @@ export normLibSizes, calcNormFactors, filterByExpr
 export nbinomDeviance, nbinomUnitDeviance, nonEstimable
 export DGEGLM, glmFit, predFC, getDispersion
 export DGELRT, glmLRT, TopTags, topTags, decideTests, p_adjust
+export estimateDisp, estimateGLMCommonDisp, estimateGLMTagwiseDisp, dispCoxReid, dispCoxReidInterpolateTagwise
+export adjustedProfileLik, maximizeInterpolant, WLEB, getPriorN, systematicSubset
+export locfitByCol, loessByCol, movingAverageByCol
+export squeezeVar, fitFDist, fitFDistUnequalDF1
 
 """The edgeR release this port tracks and is tested against."""
 const EDGER_VERSION = v"5.0.0"
@@ -43,5 +47,9 @@ include("deviance.jl")
 include("glmfit.jl")
 include("glmLRT.jl")
 include("topTags.jl")
+include("rstats.jl")
+include("limma.jl")
+include("smoothers.jl")
+include("dispersion.jl")
 
 end # module EdgeR

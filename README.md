@@ -9,11 +9,12 @@ that edgeR release.
 This is an unofficial port. It is not affiliated with or endorsed by the edgeR
 authors.
 
-**Status:** early development. Phases 0–2 are done: `DGEList`, `cpm`,
-`aveLogCPM`, `normLibSizes`, `filterByExpr`, and negative binomial GLMs with
-likelihood ratio tests (`glmFit`, `glmLRT`, `topTags`, `decideTests`), all
-matching edgeR closely on the reference tests. Dispersion estimation
-(`estimateDisp`) comes next, so for now the dispersion must be supplied. See
+**Status:** early development. Phases 0–3 are done: `DGEList`, `cpm`,
+`aveLogCPM`, `normLibSizes`, `filterByExpr`, negative binomial GLMs with
+likelihood ratio tests (`glmFit`, `glmLRT`, `topTags`, `decideTests`) and
+dispersion estimation (`estimateDisp` with a design, `estimateGLMCommonDisp`,
+`estimateGLMTagwiseDisp`), all matching edgeR closely on the reference
+tests. Quasi-likelihood tests (`glmQLFit`) come next. See
 [PLAN.md](PLAN.md) for the roadmap.
 
 ```julia
@@ -23,8 +24,10 @@ y = getindex(y, filterByExpr(y), :; keep_lib_sizes=false)   # y[keep, , keep.lib
 y = normLibSizes(y)                 # TMM by default
 logcpm = cpm(y; log=true)
 
-fit = glmFit(y; dispersion=0.1)     # design ~group by default
-lrt = glmLRT(fit)                   # test the last coefficient (groupB)
+design = [ones(6) [0, 0, 0, 1, 1, 1]]
+y = estimateDisp(y; design)         # common, trended and tagwise dispersions
+fit = glmFit(y; design)             # uses the tagwise dispersions
+lrt = glmLRT(fit)                   # test the last coefficient
 topTags(lrt)
 ```
 

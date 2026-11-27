@@ -77,7 +77,13 @@ porting.
   (`close_to_ref`), logging the worst mismatching element on failure.
 - **Tolerances** (relative): `RTOL_EXACT = 1e-12` for closed-form results,
   `RTOL_ITER = 1e-8` for iterative ones. Very small p-values are compared on a
-  log scale. Anything looser needs a comment saying why.
+  log scale. Anything looser needs a comment saying why. Two such cases so
+  far: the NB deviance of a near-perfect fit (a small difference of large
+  terms, so 1-ulp differences in `log` show at 1e-13 absolute), and optima
+  of flat likelihoods found by `optimize()`, such as `prior_df` (an
+  objective that agrees with R's to 2e-12 still moves the optimum by 1e-7
+  relative; tested at 1e-6, with a test on R's exact inputs to show the
+  noise is not a porting error).
 - **Data sets:** the simulated set in `cases/smoke.R`, which includes all-zero
   genes, a gene absent in one group and one dominant gene; cases taken from
   edgeR's own `tests/edgeR-Tests.R`; later, one small real data set and the
@@ -131,18 +137,39 @@ porting.
 - Not yet: `contrastAsCoef`, `glmFit` on a `DGEGLM`'s `prior.df`, the
   `nthreads` argument.
 
-### Phase 3: dispersion estimation
-- [ ] `adjustedProfileLik` (`compute_apl.c`), `maximizeInterpolant`
-      (`interpolator.c`, `spline.f`)
-- [ ] `WLEB`, `locfitByCol` (`locfit_lite.c`), `loessByCol` (`loess_by_col.c`),
-      `dispBinTrend`, `dispCoxReid`
-- [ ] `estimateDisp`, `estimateGLMCommonDisp`, `estimateGLMTrendedDisp`,
-      `estimateGLMTagwiseDisp`
-- [ ] R's `optimize` (Brent fmin) and limma `loessFit`/`weightedLowess` as
-      needed
+### Phase 3: dispersion estimation (done, GLM mode)
+- [x] `adjustedProfileLik` (`compute_apl.c`, LAPACK sytrf as in edgeR),
+      `maximizeInterpolant` (`interpolator.c`, `spline.f`)
+- [x] `WLEB` with every trend method; `locfitByCol` (`locfit_lite.c`),
+      `loessByCol` (`loess_by_col.c`), `movingAverageByCol`
+- [x] `estimateDisp` in GLM mode (a design, or an offset matrix): common,
+      trended and tagwise dispersions, `prior_df` estimated or given, weights,
+      offset matrices; `.comboGroups` / `.residDF` for exact zeros
+- [x] `estimateGLMCommonDisp` (Cox-Reid; `dispCoxReid` with R's
+      `Brent_fmin`, `systematicSubset`), `estimateGLMTagwiseDisp`
+      (`dispCoxReidInterpolateTagwise`), `getPriorN`
+- [x] limma, moved up from Phase 4 because `estimateDisp` needs it:
+      `squeezeVar`, `fitFDist` (with natural spline trends: R's `splines::ns`,
+      `splineDesign` and `lm.fit` via LINPACK `dqrls`), `fitFDistUnequalDF1`
+      (with `loessFit` / `weightedLowess`), `trigammaInverse`, statmod's
+      `logmdigamma`, `chooseLowessSpan`
+- Agreement with R (8 `estimateDisp` cases): common dispersion within 8e-12,
+  trended 4e-11, tagwise 4e-9 relative; `estimateGLMCommonDisp` 2e-9;
+  `prior_df` 3e-7 (see "Testing": it is the optimum of a flat likelihood).
+- Deferred: `estimateDisp` without a design ("classic" mode, needs
+  `equalizeLibSizes` and the conditional likelihood) to Phase 5; its
+  `robust` option to Phase 4 (needs `fitFDistRobustly`);
+  `estimateGLMTrendedDisp` to Phase 6 (its bin methods jitter with
+  `runif()` in `cutWithMinN`, and the power and spline methods need R's
+  Nelder-Mead `optim`); the Pearson and deviance methods of
+  `estimateGLMCommonDisp` (need R's `uniroot`); unweighted `loessFit` (R's
+  `lowess`).
 
 ### Phase 4: quasi-likelihood (milestone v0.1)
-- [ ] limma: `squeezeVar`, `fitFDist`, `fitFDistRobustly`, `zscoreT`
+- [ ] limma: `fitFDistRobustly` and the robust branch of
+      `fitFDistUnequalDF1` (then `estimateDisp(robust = true)`), `zscoreT`;
+      R's F tail (`pf`) with its branch choice, as a naive `beta_inc` loses
+      precision near p = 1
 - [ ] `glmQLFit`: the default method (`legacy = false`: adjusted deviances,
       `compute_adj_vec`, `compute_ave_qd`, `ql_*.c`) and `legacy = true`
 - [ ] `glmQLFTest`, `glmTreat`, `plotQLDisp` data
@@ -184,6 +211,7 @@ porting.
 | Numbers in contrast labels | `as.character()` (e.g. `1e+05`) | integers plainly, otherwise 15 significant digits | only affects labels |
 | `topTags` when no gene passes `p_value` | an empty `data.frame` | a `TopTags` with an empty table | keeps the return type stable |
 | `decideTests` | a one-column `TestResults` matrix; `NA` for missing p-values | a `Vector{Int}` of -1/0/1; 0 for missing p-values | |
+| `estimateDisp(trend_method = "none")` with genes below `min_row_sum` | fails: "non-conformable arrays" | works | edgeR sizes the shared likelihood with one row per gene rather than per kept gene |
 
 ## Upstream issues found while porting
 
@@ -200,3 +228,12 @@ Worth reporting to the edgeR maintainers:
   "longer object length is not a multiple of shorter object length").
 - `DGEList.default`: `abs(sum(log(norm.factors)) > 1e-6)` takes `abs()` of
   the comparison, so factors whose product is below one never warn.
+- `estimateDisp.default` with `trend.method = "none"`: `m0` is built with
+  `ntags` rows but `loglik` has only the genes passing `min.row.sum`, so
+  `WLEB` fails with "non-conformable arrays" whenever any gene is filtered
+  (reproduced on the simulated data, which has 5 such genes).
+- `estimateDisp.DGEList`: `if(is.null(design) && !is.null(d$design)) y$design
+  <- y$design` assigns `y$design` to itself (presumably `d$design` was meant).
+- `dispCoxReidInterpolateTagwise`: the `Recall()` for genes passing
+  `min.row.sum` does not pass `grid.range` on, so a non-default grid range
+  applies only when no gene is filtered.

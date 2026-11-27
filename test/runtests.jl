@@ -35,4 +35,7 @@ using .RefTools
     @testset "glmLRT and topTags" begin
         include("test_lrt.jl")
     end
+    @testset "dispersion" begin
+        include("test_dispersion.jl")
+    end
 end
