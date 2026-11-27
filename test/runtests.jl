@@ -66,4 +66,7 @@ using .RefTools
     @testset "threads" begin
         include("test_threads.jl")
     end
+    @testset "vignette" begin
+        include("test_vignette.jl")
+    end
 end

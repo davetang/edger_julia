@@ -62,7 +62,7 @@ function filterByExpr(y::AbstractMatrix{<:Real}; design=nothing, group=nothing, 
     elseif group !== nothing
         minimum(count(==(g), group) for g in unique(group))
     elseif design !== nothing
-        1 / maximum(hatvalues(design))
+        1 / maximum(hatvalues(_design(design)[1]))
     else
         @info "No group or design set. Assuming all samples belong to one group."
         size(y, 2)

@@ -9,25 +9,27 @@ that edgeR release.
 This is an unofficial port. It is not affiliated with or endorsed by the edgeR
 authors.
 
-**Status:** early development; Phases 0–6 and the performance work are done.
-Ported: `DGEList`, `cpm`, `aveLogCPM`, `normLibSizes`, `filterByExpr`,
-negative binomial GLMs with likelihood ratio tests (`glmFit`, `glmLRT`,
-`topTags`, `decideTests`), dispersion estimation (`estimateDisp`, with or
-without a design, including `robust = true`, and the older
-`estimateGLMCommonDisp`/`TrendedDisp`/`TagwiseDisp`/`RobustDisp`), the
-quasi-likelihood pipeline (`glmQLFit`, `glmQLFTest` with UPSHOT/TREAT
-thresholds, `glmTreat`), the classic pipeline (`estimateCommonDisp`,
-`estimateTagwiseDisp`, `exactTest`, `binomTest`), differential splicing
-(`diffSpliceDGE`, `diffSplice`), gene set tests (`camera`, `fry`),
-utilities (`goodTuring`, `sumTechReps`, `thinCounts`), file readers
-(`readDGE`, and `featureCounts2DGEList` for featureCounts' text output) and
-the values behind the plots (`plotMDS`, `plotMD`, `plotBCV`, `plotQLDisp`,
-`plotSmear`, `plotSpliceDGE`, `plotSplice`: they return what R would draw,
-for any plotting package), all matching edgeR closely on the reference
-tests. See
-[PLAN.md](PLAN.md) for the roadmap and for the places where this port
-deliberately differs from edgeR 5.0.0 (including two bugs it does not
-copy).
+**Status:** early development, not yet registered. Everything planned in
+[PLAN.md](PLAN.md) is done, and the standard workflows give the same
+results as edgeR (below).
+
+**Coming from edgeR?** Start with the vignette,
+[EdgeR.jl for edgeR users](vignettes/edgeR-users.md): an analysis from
+counts to DE genes, with the edgeR code and the Julia code side by side, a
+Julia primer for R users and a lookup table of functions.
+
+## Installing
+
+Install [Julia](https://julialang.org/install/) (1.10 or later), then in
+Julia's package manager (press `]` at the `julia>` prompt):
+
+```julia
+] add https://github.com/davetang/edger_julia
+```
+
+Start Julia with `julia -t auto` to use all CPU cores.
+
+## A quick example
 
 ```julia
 using EdgeR
@@ -43,21 +45,59 @@ tr = glmTreat(fit; coef="groupB", lfc=log2(1.5))   # fold changes above 1.5
 topTags(tr)
 ```
 
-Counts can come from files: `readDGE(files; header=false)` collates
-htseq-count style files, one per library, and
-`featureCounts2DGEList("counts.txt")` reads featureCounts' output (and its
-`counts.txt.summary`).
+For other designs pass `design`, a matrix or a `DataFrame` whose column
+names name the coefficients, and test contrasts with
+`contrast=[-1, 1, 0]`. The likelihood ratio pipeline is
+`estimateDisp(y; design)`, `glmFit` and `glmLRT`; the classic one, for two
+groups, `estimateDisp(y)` and `exactTest(y)`. Counts can come from files:
+`readDGE(files; header=false)` collates htseq-count style files, one per
+library, and `featureCounts2DGEList("counts.txt")` reads featureCounts'
+output.
 
-For other designs pass `design`, a matrix or a `DataFrame` whose column names
-name the coefficients, and test contrasts with `contrast=[-1, 1, 0]`. The
-likelihood ratio pipeline is `estimateDisp(y; design)`, `glmFit` and
-`glmLRT`; the classic one, for two groups, is
+## The same results as edgeR
 
-```julia
-y = estimateDisp(y)                 # no design: classic mode
-et = exactTest(y)                   # group B relative to group A
-topTags(et)
-```
+EdgeR.jl translates edgeR's R and C code operation by operation, and every
+function is tested against output from edgeR 5.0.0. On a whole analysis
+the two agree too: on 20,000 simulated genes x 50 libraries, every
+standard workflow calls exactly the same genes DE, with p-values within
+about 1e-8:
+
+| Workflow | DE genes (edgeR) | DE genes (EdgeR.jl) | Calls that differ |
+|---|---:|---:|---:|
+| `glmQLFit` + `glmQLFTest` | 1733 | 1733 | 0 |
+| the same with `robust = TRUE` | 1733 | 1733 | 0 |
+| `glmTreat` (fold change above 1.5) | 1378 | 1378 | 0 |
+| `glmFit` + `glmLRT` | 1714 | 1714 | 0 |
+| the same with robust dispersions | 1713 | 1713 | 0 |
+| `exactTest` | 1700 | 1700 | 0 |
+
+`compare/run.sh` runs this comparison on any count table, so you can check
+your own data ([compare/README.md](compare/README.md)). The places where
+EdgeR.jl deliberately differs from edgeR (for example, two edgeR bugs it
+does not copy) are listed in [PLAN.md](PLAN.md#deviations-from-edger).
+
+## What is ported
+
+- Data and normalisation: `DGEList`, `cpm`, `rpkm`, `aveLogCPM`,
+  `normLibSizes` (TMM, TMMwsp, RLE, upper quartile), `filterByExpr`,
+  `readDGE`, `featureCounts2DGEList` (from featureCounts' output file)
+- Dispersions: `estimateDisp` (with or without a design, `robust`), and the
+  older `estimateGLMCommonDisp`/`TrendedDisp`/`TagwiseDisp`/`RobustDisp`,
+  `estimateCommonDisp`, `estimateTagwiseDisp`
+- Tests: `glmQLFit`, `glmQLFTest` (with UPSHOT/TREAT thresholds),
+  `glmTreat`, `glmFit`, `glmLRT`, `exactTest`, `binomTest`, `topTags`,
+  `decideTests`
+- Splicing: `diffSpliceDGE`, `topSpliceDGE`, `diffSplice`, `topSplice`
+- Gene sets: `camera`, `fry`, `zscoreNBinom`, `zscoreDGE`
+- Utilities: `goodTuring`, `sumTechReps`, `thinCounts`, `q2qnbinom`,
+  `equalizeLibSizes`
+- Plots: `plotMDS`, `plotMD`, `plotBCV`, `plotQLDisp`, `plotSmear`,
+  `plotSpliceDGE`, `plotSplice`. They return what R would draw, for any
+  plotting package.
+
+Not ported (yet): `offset.prior`, `roast`/`mroast`/`romer` (use `fry`),
+`goana`/`kegga`, the Salmon and kallisto readers, the binomial QL
+functions, and SummarizedExperiment/Seurat conversion.
 
 ## Performance
 
@@ -80,6 +120,17 @@ first call in a session is quick.
 - Pure Julia: edgeR's C code is ported, not wrapped.
 - Results match R to tight tolerances; see "Testing" in PLAN.md.
 
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `src/` | the package |
+| `test/` | tests against edgeR's output; `test/reference/` has the R scripts that write it |
+| `vignettes/` | the vignette for edgeR users, its R version, example data, and `render.jl` |
+| `compare/` | run the standard workflows in R and Julia and compare the results |
+| `bench/` | benchmarks against edgeR |
+| `PLAN.md` | the plan, testing approach, deviations from edgeR and upstream issues |
+
 ## Development
 
 ```sh
@@ -88,11 +139,16 @@ julia --project=. -e 'using Pkg; Pkg.test()'
 ```
 
 `./setup.sh julia` is enough to run the tests. The R environment (`edger-ref`,
-via micromamba) is only needed to regenerate the reference outputs:
+via micromamba) is only needed to regenerate the reference outputs, the
+example data and the comparisons:
 
 ```sh
 micromamba run -n edger-ref Rscript test/reference/make_refs.R
 ```
+
+The tests run the vignette's code. After changing it, or the package's
+output, regenerate the vignette's output blocks with
+`julia --project=. vignettes/render.jl`.
 
 ## Credits
 

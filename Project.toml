@@ -15,6 +15,7 @@ SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"
 [compat]
 CategoricalArrays = "1.1"
 DataFrames = "1.8"
+DelimitedFiles = "1"
 LinearAlgebra = "1"
 Logging = "1"
 PrecompileTools = "1"
@@ -25,8 +26,9 @@ Test = "1"
 julia = "1.10"
 
 [extras]
+DelimitedFiles = "8bb1440f-4735-579b-a4ab-409b98df4dab"
 TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["TOML", "Test"]
+test = ["DelimitedFiles", "TOML", "Test"]

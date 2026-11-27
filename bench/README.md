@@ -16,7 +16,10 @@ julia --project=. -t 6 bench/bench.jl
 
 Each step is timed three times and the fastest is reported (Julia also
 reports its first run, which includes any compilation left after
-precompilation).
+precompilation). `make_data.R` also writes the data as `counts.tsv` and
+`samples.tsv`, so that `compare/run.sh bench/data/counts.tsv
+bench/data/samples.tsv` checks the results of the same steps against edgeR
+(every DE call agrees; see [compare/README.md](../compare/README.md)).
 
 ## Results
 

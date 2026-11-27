@@ -1,7 +1,8 @@
 #!/usr/bin/env Rscript
 # Simulated data for the benchmarks: 20,000 genes x 50 libraries in two groups
 # of 25, crossed with five batches. Writes bench/data/counts.bin (32-bit
-# integers, column-major), read by bench.R and bench.jl.
+# integers, column-major), read by bench.R and bench.jl, and the same as
+# counts.tsv and samples.tsv for compare/run.sh.
 #
 #   micromamba run -n edger-ref Rscript bench/make_data.R
 #
@@ -29,4 +30,9 @@ mu <- outer(abundance, lib_size) * fold * matrix(batch_fx, ngenes, nlib, byrow =
 counts <- matrix(rnbinom(ngenes * nlib, mu = mu, size = 1 / disp), ngenes, nlib)
 storage.mode(counts) <- "integer"
 writeBin(as.vector(counts), file.path(here, "data", "counts.bin"), size = 4L)
+# The same as tables, for compare/run.sh
+write.table(data.frame(GeneID = paste0("g", seq_len(ngenes)), counts), file.path(here, "data", "counts.tsv"),
+	sep = "\t", quote = FALSE, row.names = FALSE, col.names = c("GeneID", paste0("s", seq_len(nlib))))
+write.table(data.frame(sample = paste0("s", seq_len(nlib)), batch = batch, group = c("A", "B")[group]),
+	file.path(here, "data", "samples.tsv"), sep = "\t", quote = FALSE, row.names = FALSE)
 cat("wrote", ngenes, "x", nlib, "counts; total", sum(as.numeric(counts)), "\n")

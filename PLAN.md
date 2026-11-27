@@ -103,8 +103,21 @@ porting.
   by up to 4e-11 (checked in BigFloat), so log-tail tests use 1e-10.
 - **Data sets:** the simulated set in `cases/smoke.R`, which includes all-zero
   genes, a gene absent in one group and one dominant gene; cases taken from
-  edgeR's own `tests/edgeR-Tests.R`; later, one small real data set and the
-  edgeR User's Guide workflows.
+  edgeR's own `tests/edgeR-Tests.R`; the edgeR User's Guide workflows on
+  simulated data in the vignette and `compare/`. Still to do: a real data
+  set.
+- **Whole analyses:** `compare/run.sh` runs the standard workflows (QL,
+  robust QL, TREAT, LRT, robust LRT, classic) in R and Julia on any count
+  table and sample sheet and compares every result; it fails if any DE call
+  differs. On the vignette's data and on the 20,000 x 50 benchmark data
+  every DE call is the same, with p-values within 3e-8. (It found that
+  `filterByExpr` rejected a `DataFrame` design, now fixed and tested.)
+- **The vignette** (`vignettes/edgeR-users.md`) is run by the tests
+  (`test/test_vignette.jl`), so its code keeps working;
+  `vignettes/render.jl` regenerates its output blocks, and
+  `vignettes/edgeR-users.R`, its R version, gives the same numbers.
+- **Threads:** `test/test_threads.jl` checks that threaded and serial runs
+  give bit-identical results; CI runs the tests with 2 threads.
 - **Edge cases to cover as functions arrive:** no replicates, a single group,
   zero-count libraries, near-Poisson dispersion, weights, matrix offsets,
   non-full-rank designs.
@@ -151,8 +164,9 @@ porting.
   p-values within 7e-12 relative. The deviance of a near-perfect fit is a
   small difference of large terms, so 1-ulp differences in `log` can show at
   1e-13 absolute.
-- Not yet: `contrastAsCoef`, `glmFit` on a `DGEGLM`'s `prior.df`, the
-  `nthreads` argument.
+- Not yet: `glmFit` on a `DGEGLM`'s `prior.df`; the `nthreads` argument
+  (threading uses Julia's threads instead; see "performance").
+  `contrastAsCoef` followed in Phase 4.
 
 ### Phase 3: dispersion estimation (done, GLM mode)
 - [x] `adjustedProfileLik` (`compute_apl.c`, LAPACK sytrf as in edgeR),
@@ -313,6 +327,25 @@ porting.
       caches the common pipelines, cutting the first run of the benchmark
       steps from 53 s of compilation to 2.5 s. Precompiling the package
       takes about 50 s once.
+
+### After v0.1: documentation and comparison (done)
+- [x] `vignettes/edgeR-users.md`, "EdgeR.jl for edgeR users": an analysis
+      of simulated paired data (`vignettes/data/`, written by
+      `make_example.R`) from counts to DE genes, with the edgeR code beside
+      the Julia code, a Julia primer for R users, a lookup table of
+      functions, and what differs. The tests run its code; its R version,
+      `vignettes/edgeR-users.R`, gives the same numbers.
+- [x] `compare/`: one command (`compare/run.sh counts.tsv samples.tsv`)
+      runs the standard workflows in R and Julia and reports the agreement
+      ([compare/README.md](compare/README.md)).
+- [ ] A documentation site (Documenter.jl) from the docstrings and the
+      vignette, and registration of v0.1.0 in Julia's General registry
+
+### Still open, small
+- `offset.prior` (new in edgeR 5.0: `getOffset`, `cpm`, `rpkm`,
+  `normLibSizes`)
+- `DGEList` from a data frame with annotation columns; `y$design` as the
+  default design in `filterByExpr`; `glmFit` on a `DGEGLM`'s `prior.df`
 
 ## Deviations from edgeR
 

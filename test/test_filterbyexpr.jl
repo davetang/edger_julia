@@ -20,6 +20,8 @@ let case = "filterbyexpr"
         @test filterByExpr(counts; group) == r("group")
         @test (@test_logs (:info, r"No group or design") filterByExpr(counts)) == r("nogroup")
         @test filterByExpr(counts; design=r("design")) == r("design_keep")
+        D = r("design")
+        @test filterByExpr(counts; design=DataFrame(D, ["c$j" for j in axes(D, 2)])) == r("design_keep")
         @test filterByExpr(counts; design=reshape(r("covariate"), :, 1)) == r("covariate_keep")
         @test filterByExpr(counts; min_sample_size=2.5, min_count=5) == r("min_sample_size")
         for p in ("stringent", "moderate", "lenient")
