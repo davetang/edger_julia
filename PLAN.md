@@ -30,9 +30,11 @@ porting.
 
 | Topic | Decision |
 |---|---|
-| Function names | edgeR's own (`glmQLFit`, `normLibSizes`); keywords in snake_case (`prior_count`) |
+| Function names | edgeR's own (`glmQLFit`, `normLibSizes`) |
+| Argument, field and column names | edgeR's with `.` replaced by `_` (`prior.count` → `prior_count`, `lib.size` → `lib_size`); names without dots stay as they are (`refColumn`, `AveLogCPM`) |
 | Core API | functions take plain matrices (counts, design, offset, weights); `DGEList` is a convenience wrapper |
-| `CompressedMatrix` | not ported; broadcasting handles scalar, vector or matrix offsets and weights |
+| `CompressedMatrix` | not exported; an internal `ExpandedMatrix` view (`expand()`) accepts a scalar, vector or matrix wherever edgeR does |
+| Tables and factors | DataFrames.jl for `samples`, `genes` and result tables; CategoricalArrays.jl for `group`, so level order behaves like an R factor |
 | Design matrices | a plain `Matrix`; an optional formula interface later, coding factors like R's `model.matrix` |
 | Plots, file readers | optional package extensions (Makie, HDF5, ...), so the core stays light |
 | Dependencies | stdlib first; then SpecialFunctions/Distributions; Rmath.jl only if distribution tails disagree with R |
@@ -52,7 +54,12 @@ porting.
 3. **Each ported file records its origin.** A header names the edgeR source
    file(s) and keeps the original author and date comments, then
    `# SPDX-License-Identifier: GPL-2.0-or-later`.
-4. **Record intentional differences.** When the port deliberately differs from
+4. **Match R's arithmetic where it is cheap.** Sums done in edgeR's R code
+   (`sum`, `mean`, `colSums`, which R accumulates in long double) use the
+   compensated `rsum`; loops in edgeR's C code stay plain sequential loops.
+   R's type-7 `quantile`, `median`, `rank` and `hat` have ports in
+   `src/utils.jl`.
+5. **Record intentional differences.** When the port deliberately differs from
    R (an R bug, R-specific input handling), list it under "Deviations" below
    and test the Julia behaviour on its own terms.
 
@@ -91,17 +98,24 @@ porting.
 - [x] Reference writer (R) and reader/comparer (Julia), with a smoke case that
       exercises the format, and CI on Julia 1.10 and the latest release
 
-### Phase 1: data containers and normalisation
-- [ ] `DGEList` (counts, samples with group, lib.size and norm.factors, gene
+### Phase 1: data containers and normalisation (done)
+- [x] `DGEList` (counts, samples with group, lib_size and norm_factors, gene
       annotation), subsetting, `getOffset`, `getNormLibSizes`
-- [ ] `cpm`, `rpkm`, `aveLogCPM`, `addPriorCount` (`compute_cpm.c`,
+- [x] `cpm`, `rpkm`, `aveLogCPM`, `addPriorCount` (`compute_cpm.c`,
       `add_prior_count.c`)
-- [ ] `normLibSizes` / `calcNormFactors`: TMM, TMMwsp, RLE, upperquartile, none
-- [ ] `filterByExpr`
+- [x] `mglmOneGroup` (`glm.c`), moved up from Phase 2 because `aveLogCPM`
+      needs it
+- [x] `normLibSizes` / `calcNormFactors`: TMM, TMMwsp, RLE, upperquartile, none
+- [x] `filterByExpr`, including the presets added in edgeR 5.0
+- Agreement with R: mostly bit-identical; the largest relative difference is
+  7e-16 (RLE factors).
+- Not yet ported: `offset.prior` (new in edgeR 5.0, in `getOffset`, `cpm`,
+  `rpkm` and `normLibSizes`); `DGEList` from a data frame with annotation
+  columns; `y$design` as a source of the design in `filterByExpr`.
 
 ### Phase 2: negative binomial GLM core
 - [ ] `nbinomDeviance` and unit deviances (`compute_nbdev.c`)
-- [ ] `mglmOneGroup`, `mglmOneWay`, `mglmLevenberg`, `glmFit` (`glm.c`)
+- [ ] `mglmOneWay`, `mglmLevenberg`, `glmFit` (`glm.c`)
 - [ ] `glmLRT`, `topTags` (with `p.adjust` methods), `decideTests`
 - [ ] `designAsFactor`, `nonEstimable`, `contrastAsCoef` (limma)
 
@@ -146,4 +160,23 @@ porting.
 
 ## Deviations from edgeR
 
-None yet.
+| Where | edgeR 5.0.0 | This port | Why |
+|---|---|---|---|
+| `mglmOneGroup` (`glm_one_group_vec`) when Fisher scoring does not converge | returns an uninitialised value: in practice the previous gene's coefficient | returns the last iterate (possibly `NaN` if it diverged) | edgeR's result is undefined; the test compares converged genes and checks both sides fail on the same genes |
+| `DGEList`: warning that norm factors don't multiply to one | only warns when their log-sum is above 1e-6 (`abs()` wraps the comparison) | warns in both directions | the evident intent; warnings only |
+| Default `group` levels for strings | sorted in the R session's locale | sorted by code point (`"B" < "a"`) | Julia has no locale collation; pass a `CategoricalVector` to fix the order |
+| `normLibSizes` RLE when every gene has a zero | `NA` factors | `NaN` factors | Julia has no `NA` for floats |
+
+## Upstream issues found while porting
+
+Worth reporting to the edgeR maintainers:
+
+- `glm_one_group_vec` (`src/glm.c`) leaves `*beta` unset when the iteration
+  hits `maxit`, so `mglmOneGroup` returns the previous gene's coefficient for
+  non-converged genes (reproduced with `coef.start = -8` on the simulated
+  data: 7 of 200 genes).
+- `normLibSizes.default` with `offset.prior`: all-zero rows are removed from
+  `x` but not from `lib.size.matrix`, so later rows are misaligned (R warns
+  "longer object length is not a multiple of shorter object length").
+- `DGEList.default`: `abs(sum(log(norm.factors)) > 1e-6)` takes `abs()` of
+  the comparison, so factors whose product is below one never warn.

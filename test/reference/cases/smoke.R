@@ -22,22 +22,8 @@ write_ref("format_table", data.frame(
 	keep = c(TRUE, FALSE, NA),
 	count = c(10L, 0L, NA)))
 
-# Simulated negative binomial counts: 200 genes x 6 libraries in two groups,
-# 20 genes up 4-fold in group B, BCV 0.3 (dispersion 0.09).
-set.seed(20261127)
-ngenes <- 200L
-group <- factor(rep(c("A", "B"), each = 3L))
-lib_size <- round(runif(6L, 0.6e6, 1.4e6))
-abundance <- rgamma(ngenes, shape = 0.6, rate = 0.6) / ngenes
-fold <- rep(1, ngenes)
-fold[1:20] <- 4
-mu <- outer(abundance, lib_size) * cbind(1, 1, 1, fold, fold, fold)
-counts <- matrix(rnbinom(ngenes * 6L, mu = mu, size = 1 / 0.09), ngenes, 6L)
-counts[c(50L, 51L), ] <- 0L          # genes never seen
-counts[52L, 4:6] <- 0L               # absent in one group only
-counts[53L, ] <- counts[53L, ] + 500000L  # one gene dominating every library
-storage.mode(counts) <- "integer"
-
-write_ref("sim_counts", counts)
-write_ref("sim_group", group)
-write_ref("sim_lib_size", colSums(counts))
+# The shared simulated data set (datasets.R).
+d <- sim_data()
+write_ref("sim_counts", d$counts)
+write_ref("sim_group", d$group)
+write_ref("sim_lib_size", colSums(d$counts))

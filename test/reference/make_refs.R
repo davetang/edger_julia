@@ -15,6 +15,7 @@ here <- dirname(normalizePath(sub("^--file=", "", grep("^--file=", args, value =
 cases_dir <- file.path(here, "cases")
 data_dir <- file.path(here, "data")
 source(file.path(here, "helpers.R"))
+source(file.path(here, "datasets.R"))
 
 suppressPackageStartupMessages(library(edgeR))
 if(packageVersion("edgeR") != "5.0.0")

@@ -57,8 +57,9 @@ end
     ref(case, name)
 
 Read `test/reference/data/<case>/<name>.tsv`. Returns a `Vector`, a `Matrix`,
-or (for an R data frame) a `NamedTuple` of column vectors. R's NA becomes
-`missing` (and widens the element type); NaN stays `NaN`.
+or (for an R data frame) a `NamedTuple` of column vectors, with `.` in column
+names replaced by `_` as in the port (`lib.size` becomes `lib_size`). R's NA
+becomes `missing` (and widens the element type); NaN stays `NaN`.
 """
 function ref(case::AbstractString, name::AbstractString)
     path = joinpath(REF_DIR, case, name * ".tsv")
@@ -85,7 +86,8 @@ function ref(case::AbstractString, name::AbstractString)
     elseif kind == "table"
         types = rtype.(split(meta["types"], ','))
         nr = parse(Int, meta["nrow"])
-        names = Symbol.(split(body[1], '\t'))
+        # R's `lib.size` becomes `lib_size`, the port's naming rule
+        names = Symbol.(replace.(split(body[1], '\t'), '.' => '_'))
         rows = [split(line, '\t') for line in body[2:end]]
         length(rows) == nr || error("$path: expected $nr rows, found $(length(rows))")
         all(r -> length(r) == length(names), rows) || error("$path: ragged table")

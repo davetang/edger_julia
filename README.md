@@ -9,15 +9,27 @@ that edgeR release.
 This is an unofficial port. It is not affiliated with or endorsed by the edgeR
 authors.
 
-**Status:** early development. Phase 0 (toolchain and test harness) is done; no
-analysis functions are available yet. See [PLAN.md](PLAN.md) for the roadmap.
+**Status:** early development. Phases 0 and 1 are done: `DGEList`, `cpm`,
+`rpkm`, `aveLogCPM`, `addPriorCount`, `mglmOneGroup`, `normLibSizes` and
+`filterByExpr`, all matching edgeR to machine precision on the reference
+tests. Model fitting comes next. See [PLAN.md](PLAN.md) for the roadmap.
+
+```julia
+using EdgeR
+y = DGEList(counts; group=["A", "A", "A", "B", "B", "B"])
+y = getindex(y, filterByExpr(y), :; keep_lib_sizes=false)   # y[keep, , keep.lib.sizes=FALSE]
+y = normLibSizes(y)                 # TMM by default
+logcpm = cpm(y; log=true)
+```
 
 ## Design in brief
 
 - Function names follow edgeR (`normLibSizes`, `glmQLFit`, `topTags`) so the
   [edgeR User's Guide](https://bioconductor.org/packages/release/bioc/vignettes/edgeR/inst/doc/edgeRUsersGuide.pdf)
-  maps one-to-one. Keyword arguments use snake_case, because Julia names cannot
-  contain dots: `prior.count` becomes `prior_count`.
+  maps one-to-one. Argument, field and column names are edgeR's with `.`
+  replaced by `_`, because Julia names cannot contain dots: `prior.count`
+  becomes `prior_count` and `y$samples$lib.size` becomes `y.samples.lib_size`.
+- Sample and gene tables are DataFrames; `group` is a categorical vector.
 - Pure Julia: edgeR's C code is ported, not wrapped.
 - Results match R to tight tolerances; see "Testing" in PLAN.md.
 
