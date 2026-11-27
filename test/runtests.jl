@@ -51,4 +51,7 @@ using .RefTools
     @testset "extras: utilities and older dispersion functions" begin
         include("test_extras.jl")
     end
+    @testset "differential splicing" begin
+        include("test_splice.jl")
+    end
 end

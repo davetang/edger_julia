@@ -40,6 +40,7 @@ export condLogLikDerSize, condLogLikDerDelta, commonCondLogLikDerDelta, weighted
 export estimateGLMTrendedDisp, estimateGLMRobustDisp, dispBinTrend, dispCoxReidPowerTrend, dispCoxReidSplineTrend
 export dispPearson, dispDeviance, cutWithMinN
 export goodTuring, goodTuringProportions, sumTechReps, thinCounts
+export DiffSpliceDGE, diffSpliceDGE, topSpliceDGE, DiffSplice, diffSplice, topSplice
 
 """The edgeR release this port tracks and is tested against."""
 const EDGER_VERSION = v"5.0.0"
@@ -67,5 +68,6 @@ include("rnmath.jl")
 include("classic.jl")
 include("trended.jl")
 include("utilities.jl")
+include("splice.jl")
 
 end # module EdgeR

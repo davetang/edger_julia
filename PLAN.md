@@ -249,7 +249,15 @@ porting.
       Nelder-Mead `optim` and `cut`. The bin methods jitter with `runif()`:
       the tests replay R's draws (`jitter`). Agreement: Nelder-Mead trends
       follow R's path exactly (5e-15), bin trends 2e-8, robust 4e-8.
-- [ ] `diffSpliceDGE`, `spliceVariants`
+- [x] 6b: differential splicing. `diffSpliceDGE` and `topSpliceDGE` (LRT
+      and QL fits), the newer `diffSplice` for QL fits with its arrowhead
+      Levenberg solver (`diffsplice.c`: Schur complement on the shared
+      coefficient, exact leave-one-out fits up to `nexons_approx` exons),
+      limma's `topSplice` (F, Simes and exon tests), and row subsetting of
+      fits (`[.DGEGLM`). Agreement: `diffSpliceDGE` 1e-12, `diffSplice`
+      1e-9 (1e-8 downstream of `glmQLFit`'s own dispersion).
+      `spliceVariants` (2011, classic dispersions) is not ported: the two
+      functions above supersede it. `plotSpliceDGE` waits for the plots.
 - [ ] Gene-set tests: `camera`, `fry`, `roast`
 - [ ] Readers: Salmon, kallisto, featureCounts (package extensions)
 - [ ] Plots: `plotMDS`, `plotMD`, `plotBCV`, `plotQLDisp`, `plotSmear`
@@ -293,6 +301,8 @@ porting.
 | `dispDeviance` / `dispPearson` with `AveLogCPM` given and genes below `min.row.sum` | `dispDeviance` does not drop the filtered genes from `AveLogCPM` | both drop them | only matters with `subset` at most half the genes (over 20,000 genes by default) |
 | `estimateGLMRobustDisp(residual.type = "anscombe")` | numerical integration (`integrate`) | not ported (`ArgumentError`) | |
 | `sumTechReps` on a matrix | the summed matrix, with IDs as column names | `(counts, ids)` | Julia matrices have no column names |
+| `diffSplice` for a gene whose exons are all zero | the null deviance is left uninitialised in `fit_diff_splice_mat` | `NaN` | edgeR's value is undefined |
+| `diffSplice` results | a limma `MArrayLM` with one-column matrices | a `DiffSplice` struct with vectors | `topSplice` is ported for it |
 
 ## Upstream issues found while porting
 
@@ -336,6 +346,9 @@ Worth reporting to the edgeR maintainers:
   `systematicSubset` would pick misaligned genes; and the end points are
   checked at dispersions `interval^4` (0 and 256) while the root is sought
   between `interval` (0 and 4).
+- `fit_diff_splice_mat` (`diffSplice`): for a gene with all-zero exons,
+  `fit_splice_leven_vec` returns without setting the null deviance, so the
+  gene's likelihood ratio uses an uninitialised value.
 - `dispBinTrend`: when every gene is zero it calls `return()` with two
   arguments, which is an error in R.
 - limma `fitFDistUnequalDF1` (minor, error messages only): an NA covariate

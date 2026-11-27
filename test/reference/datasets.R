@@ -72,3 +72,32 @@ ql_data <- function()
 	rownames(counts) <- paste0("g", seq_len(ngenes))
 	list(counts = counts, group = group, batch = batch)
 }
+
+splice_data <- function()
+# Exon-level counts for the splicing tests: 120 genes with 1 to 14 exons,
+# 9 libraries in three groups (crossed with a batch), the first exon of
+# genes G001-G015 up 4-fold in group B. Rows are shuffled, so the code has to
+# sort exons by gene. Annotation: GeneID, ExonID, a gene-level Symbol and an
+# exon-level Length.
+{
+	set.seed(808)
+	ngenes <- 120L
+	nex <- sample(c(1L, 2L, 3L, 4L, 6L, 9L, 14L), ngenes, replace = TRUE, prob = c(0.1, 0.2, 0.2, 0.2, 0.15, 0.1, 0.05))
+	ids <- sprintf("G%03d", seq_len(ngenes))
+	geneid <- rep(ids, nex)
+	exonid <- unlist(lapply(nex, seq_len))
+	nexon <- length(geneid)
+	group <- factor(rep(c("A", "B", "C"), each = 3L))
+	batch <- factor(rep(1:3, 3L))
+	ab <- rgamma(ngenes, 1, 0.01)[match(geneid, ids)] * rgamma(nexon, 4, 4)
+	fold <- matrix(1, nexon, 9L)
+	fold[geneid %in% ids[1:15] & exonid == 1L, 4:6] <- 4
+	lib <- runif(9L, 0.8, 1.2)
+	mu <- outer(ab, lib) * fold
+	counts <- matrix(rnbinom(nexon * 9L, mu = mu, size = 10), nexon, 9L)
+	storage.mode(counts) <- "integer"
+	genes <- data.frame(GeneID = geneid, ExonID = exonid, Symbol = paste0("Sym", geneid),
+		Length = round(runif(nexon, 50, 500)))
+	o <- sample(nexon)
+	list(counts = counts[o, ], group = group, batch = batch, genes = genes[o, ])
+}
