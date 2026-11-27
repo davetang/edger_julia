@@ -9,7 +9,7 @@ that edgeR release.
 This is an unofficial port. It is not affiliated with or endorsed by the edgeR
 authors.
 
-**Status:** early development; Phases 0–5 are done, and most of Phase 6.
+**Status:** early development; Phases 0–6 are done.
 Ported: `DGEList`, `cpm`, `aveLogCPM`, `normLibSizes`, `filterByExpr`,
 negative binomial GLMs with likelihood ratio tests (`glmFit`, `glmLRT`,
 `topTags`, `decideTests`), dispersion estimation (`estimateDisp`, with or
@@ -18,9 +18,13 @@ without a design, including `robust = true`, and the older
 quasi-likelihood pipeline (`glmQLFit`, `glmQLFTest` with UPSHOT/TREAT
 thresholds, `glmTreat`), the classic pipeline (`estimateCommonDisp`,
 `estimateTagwiseDisp`, `exactTest`, `binomTest`), differential splicing
-(`diffSpliceDGE`, `diffSplice`), gene set tests (`camera`, `fry`) and
-utilities (`goodTuring`, `sumTechReps`, `thinCounts`), all matching edgeR
-closely on the reference tests. File readers and plots are not ported yet. See
+(`diffSpliceDGE`, `diffSplice`), gene set tests (`camera`, `fry`),
+utilities (`goodTuring`, `sumTechReps`, `thinCounts`), file readers
+(`readDGE`, and `featureCounts2DGEList` for featureCounts' text output) and
+the values behind the plots (`plotMDS`, `plotMD`, `plotBCV`, `plotQLDisp`,
+`plotSmear`, `plotSpliceDGE`, `plotSplice`: they return what R would draw,
+for any plotting package), all matching edgeR closely on the reference
+tests. See
 [PLAN.md](PLAN.md) for the roadmap and for the places where this port
 deliberately differs from edgeR 5.0.0 (including two bugs it does not
 copy).
@@ -38,6 +42,11 @@ topTags(qlf)
 tr = glmTreat(fit; coef="groupB", lfc=log2(1.5))   # fold changes above 1.5
 topTags(tr)
 ```
+
+Counts can come from files: `readDGE(files; header=false)` collates
+htseq-count style files, one per library, and
+`featureCounts2DGEList("counts.txt")` reads featureCounts' output (and its
+`counts.txt.summary`).
 
 For other designs pass `design`, a matrix or a `DataFrame` whose column names
 name the coefficients, and test contrasts with `contrast=[-1, 1, 0]`. The

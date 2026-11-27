@@ -1,0 +1,7 @@
+# Program:featureCounts v2.0.6; Command:"featureCounts" "-a" "genes.gtf" "-o" "fc_gene.txt" "aln/s1.sorted.bam" "aln/s2.sorted.bam" "aln/s3.sorted.bam"
+Geneid	Chr	Start	End	Strand	Length	aln/s1.sorted.bam	aln/s2.sorted.bam	aln/s3.sorted.bam
+G1	chr1;chr1;chr1	100;300;500	200;400;650	+;+;+	353	31	29	27
+G2	chr1	1000	1500	-	501	0	35	35
+G3	chr2;chr2	50;80	70;120	-;-	62	31	30	29
+G4	chr1;chr2	2000;10	2100;40	+;+	133	30	31	33
+G5	chr10	7	90	+	84	32	26	26

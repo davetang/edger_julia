@@ -1,0 +1,5 @@
+Status	a.bam	b.bam
+Assigned	44	39
+Unassigned_Unmapped	29	34
+Unassigned_NoFeatures	58	44
+Unassigned_Ambiguity	2	8

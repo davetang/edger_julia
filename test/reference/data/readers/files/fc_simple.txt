@@ -1,0 +1,6 @@
+# Program:featureCounts v2.0.6; Command:"featureCounts" "-a" "genes.gtf" "-o" "fc_simple.txt" "a.bam" "b.bam"
+Geneid	Chr	Start	End	Strand	Length	a.bam	b.bam
+r1	chr2	10	60	+	51	12	11
+r2	chr1	500	800	-	301	14	6
+r3	chr1	20	90	+	71	8	12
+r4	chrX	5	50	+	46	10	10

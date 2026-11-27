@@ -266,9 +266,24 @@ porting.
       z-scores 2e-12, p-values 3e-14. Not ported: `roast`, `mroast` and
       `romer`, which test by random rotations (R's `rnorm`); `fry` is
       `roast`'s limit for infinitely many rotations.
-- [ ] Readers: Salmon, kallisto, featureCounts (package extensions)
-- [ ] Plots: `plotMDS`, `plotMD`, `plotBCV`, `plotQLDisp`, `plotSmear`
-      (Makie extension)
+- [x] 6d: readers without new dependencies. `readDGE` (one count file per
+      library, htseq-count style or with a header) with limma's
+      `removeExt`, and `featureCounts2DGEList` reading featureCounts' text
+      output and `.summary` file (gene level, simple features, exon level
+      with `-f`; extra attributes kept). Tested on files the R script writes
+      and reads (for featureCounts, parsed into Rsubread's list).
+- [x] 6e: the numbers behind the plots, in core. `plotMDS` (limma's
+      `plotMDS.default` and the `DGEList` method: pairwise or common gene
+      selection, an `MDS` struct, new dimensions from an `MDS`), `plotMD`
+      (`DGEList`, `DGEGLM`, `DGELRT`, `DGEExact`), `plotBCV`,
+      `plotQLDisp`, `maPlot` and `plotSmear` (smearing replayable with
+      `jitter`), `plotSpliceDGE` and limma's `plotSplice`. Each returns the
+      coordinates, highlighted points, titles and axis labels R draws;
+      tested by running R's functions with `plot`, `points`, ... replaced
+      by recorders. Agreement: about 1e-14 (MDS axes up to sign), 2e-8 for
+      `plotQLDisp` downstream of `glmQLFit`'s own dispersion.
+- [ ] Later, only if wanted: Salmon/kallisto/oarfish readers (JSON, gzip,
+      HDF5: package extensions), drawing the plots (Makie extension)
 - [ ] Out of scope unless needed: `processAmplicons`, Seurat and
       SummarizedExperiment interop, `goana`/`kegga`
 
@@ -312,6 +327,14 @@ porting.
 | `diffSplice` results | a limma `MArrayLM` with one-column matrices | a `DiffSplice` struct with vectors | `topSplice` is ported for it |
 | Gene sets for `camera` and `fry` | a list (names optional) | one set, or `name => set` pairs, a NamedTuple or a Dict (sorted by name) | Julia has no ordered named list in Base |
 | `camera`/`fry` tables | set names as row names; `PValue.Mixed`, `FDR.Mixed` | a `rownames` column; `PValue_Mixed`, `FDR_Mixed` | as for the other tables |
+| `readDGE` with a data frame of targets and no `labels` | library names are the data frame's row names (usually `1`, `2`, ...) | the file names without their common extension, as for a vector of files | Julia data frames have no row names |
+| `featureCounts2DGEList` | converts Rsubread's `featureCounts()` list, including junction counts | reads featureCounts' text output and summary file; no junction counts | no Rsubread in Julia; the conversion after parsing follows edgeR |
+| Exon order in `featureCounts2DGEList` (`-f` counts) | gene IDs and chromosomes sorted in the R session's locale | by code point | as for `group` levels; the same in the C locale the references use |
+| Plot functions (`plotMDS`, `plotMD`, `plotBCV`, `plotQLDisp`, `plotSmear`, `plotSpliceDGE`, `plotSplice`) | draw the plot (`plotMDS` returns an `MDS` when `plot = FALSE`) | return what would be drawn, as named tuples (an `MDS` for `plotMDS`) | drawing needs a plotting package; a Makie extension can draw these |
+| `plotMDS(method = "bcv")` | the older BCV distance, scheduled for removal | not ported (`ArgumentError`) | |
+| `plotMDS` coordinates | eigenvectors as LAPACK returns them | the same, but an axis may come out flipped | the sign LAPACK gives an eigenvector can change with last-bit rounding (different OpenBLAS kernels); tested up to sign |
+| `plotSmear` axis label for a `DGEList` | `"logFC : B-A "` (trailing space from `paste=""`) | `"logFC : B-A"` | |
+| `plotSpliceDGE`, `plotSplice` with an unknown `geneid` | not caught (`which(...)[1]` is `NA`, so `length()` is 1); fails later | `ArgumentError` | |
 
 ## Upstream issues found while porting
 
@@ -360,6 +383,18 @@ Worth reporting to the edgeR maintainers:
   gene's likelihood ratio uses an uninitialised value.
 - `dispBinTrend`: when every gene is zero it calls `return()` with two
   arguments, which is an error in R.
+- `plotMD.DGEGLM` masks fold changes by `weights[, column]`, but `column`
+  counts coefficients (its default is the last one) while the weights have
+  one column per library. The port follows edgeR.
+- `plotSmear` builds its y-axis label with `paste(..., paste="")` (meant as
+  `sep=""`), which appends a stray space.
+- `plotSpliceDGE` (and limma's `plotSplice`): `i <- which(...)[1]; if(!length(i))`
+  never fires, since `which()[1]` is `NA` when nothing matches; an unknown
+  `geneid` fails later with an unrelated error.
+- limma `removeExt` checks that every name contains `sep` with `grep(sep, x)`,
+  i.e. as a regular expression, before protecting it: with the default `"."`
+  the check passes for any non-empty name. Harmless, since the extension
+  comparison that follows uses the protected pattern. The port follows limma.
 - limma `fitFDistUnequalDF1` (minor, error messages only): an NA covariate
   stops with "prior.weights contain NA values", and wrong-length
   `prior.weights` with "x and covariate are different lengths".

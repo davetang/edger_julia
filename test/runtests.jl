@@ -57,4 +57,10 @@ using .RefTools
     @testset "gene set tests" begin
         include("test_geneset.jl")
     end
+    @testset "file readers" begin
+        include("test_readers.jl")
+    end
+    @testset "plot values" begin
+        include("test_plots.jl")
+    end
 end

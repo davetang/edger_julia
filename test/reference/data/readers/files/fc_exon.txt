@@ -1,0 +1,11 @@
+# Program:featureCounts v2.0.6; Command:"featureCounts" "-a" "genes.gtf" "-o" "fc_exon.txt" "x1.bam" "x2.bam"
+Geneid	Chr	Start	End	Strand	Length	gene_name	x1.bam	x2.bam
+G2	chr1	1000	1500	-	501	Beta	14	30
+G1	chr1	500	650	+	151	Alpha	33	29
+G1	chr1	100	200	+	101	Alpha	38	33
+G1	chr1	300	400	+	101	Alpha	25	18
+G3	chr10	80	120	-	41	Gamma	18	22
+G3	chr10	50	70	-	21	Gamma	18	27
+G4	chr2	10	20	+	11	Delta	27	26
+G5	chr1	500	520	-	21	Eps	25	19
+G5	chr1	900	950	-	51	Eps	23	23

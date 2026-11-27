@@ -1,0 +1,5 @@
+Status	aln/s1.sorted.bam	aln/s2.sorted.bam	aln/s3.sorted.bam
+Assigned	124	151	150
+Unassigned_Unmapped	20	29	27
+Unassigned_NoFeatures	64	59	49
+Unassigned_Ambiguity	7	3	6

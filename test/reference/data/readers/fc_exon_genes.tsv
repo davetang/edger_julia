@@ -1,0 +1,11 @@
+# kind=table types=character,character,integer,integer,character,integer,character,integer nrow=9
+GeneID	Chr	Start	End	Strand	Length	gene_name	Exon
+G1	chr1	100	200	+	101	Alpha	1
+G1	chr1	300	400	+	101	Alpha	2
+G1	chr1	500	650	+	151	Alpha	3
+G5	chr1	500	520	-	21	Eps	1
+G5	chr1	900	950	-	51	Eps	2
+G2	chr1	1000	1500	-	501	Beta	1
+G3	chr10	50	70	-	21	Gamma	1
+G3	chr10	80	120	-	41	Gamma	2
+G4	chr2	10	20	+	11	Delta	1

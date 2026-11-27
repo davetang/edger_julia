@@ -1,0 +1,6 @@
+# kind=table types=character,integer,integer,character,integer nrow=4
+Chr	Start	End	Strand	Length
+chr2	10	60	+	51
+chr1	500	800	-	301
+chr1	20	90	+	71
+chrX	5	50	+	46
