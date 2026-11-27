@@ -1,0 +1,3 @@
+# kind=table types=character,double,character,double nrow=1
+rownames	NGenes	Direction	PValue
+set1	20	Up	4.2405381689794218e-28

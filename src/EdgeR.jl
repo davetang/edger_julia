@@ -19,7 +19,7 @@ module EdgeR
 using CategoricalArrays: categorical, droplevels!, levelcode, levels
 using DataFrames: DataFrame, Not, hcat, names, nrow, select!
 import Random
-using LinearAlgebra: BLAS, ColumnNorm, I, LAPACK, SymTridiagonal, diag, diagm, eigen, qr
+using LinearAlgebra: BLAS, ColumnNorm, I, LAPACK, SymTridiagonal, diag, diagm, eigen, qr, svdvals
 using SpecialFunctions: beta_inc, beta_inc_inv, digamma, gamma_inc, gamma_inc_inv, logbeta, loggamma, polygamma, trigamma
 
 export DGEList, getOffset, getNormLibSizes
@@ -41,6 +41,7 @@ export estimateGLMTrendedDisp, estimateGLMRobustDisp, dispBinTrend, dispCoxReidP
 export dispPearson, dispDeviance, cutWithMinN
 export goodTuring, goodTuringProportions, sumTechReps, thinCounts
 export DiffSpliceDGE, diffSpliceDGE, topSpliceDGE, DiffSplice, diffSplice, topSplice
+export zscoreNBinom, zscoreDGE, camera, fry, rankSumTestWithCorrelation
 
 """The edgeR release this port tracks and is tested against."""
 const EDGER_VERSION = v"5.0.0"
@@ -69,5 +70,6 @@ include("classic.jl")
 include("trended.jl")
 include("utilities.jl")
 include("splice.jl")
+include("geneset.jl")
 
 end # module EdgeR

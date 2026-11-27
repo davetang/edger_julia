@@ -258,7 +258,14 @@ porting.
       1e-9 (1e-8 downstream of `glmQLFit`'s own dispersion).
       `spliceVariants` (2011, classic dispersions) is not ported: the two
       functions above supersede it. `plotSpliceDGE` waits for the plots.
-- [ ] Gene-set tests: `camera`, `fry`, `roast`
+- [x] 6c: gene set tests. `camera` and `fry` for `DGEList` and `DGEGLM`
+      (edgeR's negative binomial z-scores, `zscoreNBinom`, `zscoreDGE`) and
+      for matrices (limma's `camera.default` with fixed or estimated
+      inter-gene correlation, ranks, array weights; `fry.default` with all
+      four `standardize` options), `rankSumTestWithCorrelation`. Agreement:
+      z-scores 2e-12, p-values 3e-14. Not ported: `roast`, `mroast` and
+      `romer`, which test by random rotations (R's `rnorm`); `fry` is
+      `roast`'s limit for infinitely many rotations.
 - [ ] Readers: Salmon, kallisto, featureCounts (package extensions)
 - [ ] Plots: `plotMDS`, `plotMD`, `plotBCV`, `plotQLDisp`, `plotSmear`
       (Makie extension)
@@ -303,6 +310,8 @@ porting.
 | `sumTechReps` on a matrix | the summed matrix, with IDs as column names | `(counts, ids)` | Julia matrices have no column names |
 | `diffSplice` for a gene whose exons are all zero | the null deviance is left uninitialised in `fit_diff_splice_mat` | `NaN` | edgeR's value is undefined |
 | `diffSplice` results | a limma `MArrayLM` with one-column matrices | a `DiffSplice` struct with vectors | `topSplice` is ported for it |
+| Gene sets for `camera` and `fry` | a list (names optional) | one set, or `name => set` pairs, a NamedTuple or a Dict (sorted by name) | Julia has no ordered named list in Base |
+| `camera`/`fry` tables | set names as row names; `PValue.Mixed`, `FDR.Mixed` | a `rownames` column; `PValue_Mixed`, `FDR_Mixed` | as for the other tables |
 
 ## Upstream issues found while porting
 

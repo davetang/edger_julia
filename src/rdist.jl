@@ -34,13 +34,17 @@ function rpbeta(x::Real, a::Real, b::Real; lower_tail::Bool=true, log_p::Bool=fa
     (isnan(x) || isnan(a) || isnan(b)) && return NaN
     x <= 0 && return _dt0(lower_tail, log_p)
     x >= 1 && return _dt1(lower_tail, log_p)
-    x1 = 0.5 - x + 0.5
-    w, wc = beta_inc(Float64(a), Float64(b), Float64(x), x1)
+    return _pbeta_core(Float64(x), 0.5 - x + 0.5, Float64(a), Float64(b); lower_tail, log_p)
+end
+
+# I_x(a, b) given x and 1 - x separately (R's bratio(a, b, x, y, ...)), with
+# far log tails on the log scale
+function _pbeta_core(x::Float64, x1::Float64, a::Float64, b::Float64; lower_tail::Bool=true, log_p::Bool=false)
+    w, wc = beta_inc(a, b, x, x1)
     v = lower_tail ? w : wc
     if log_p
         v > 0.5 && return log1p(-(lower_tail ? wc : w))
-        v < 1e-280 && return lower_tail ? _log_beta_tail(Float64(x), x1, Float64(a), Float64(b)) :
-                                          _log_beta_tail(x1, Float64(x), Float64(b), Float64(a))
+        v < 1e-280 && return lower_tail ? _log_beta_tail(x, x1, a, b) : _log_beta_tail(x1, x, b, a)
         return log(v)
     end
     return v

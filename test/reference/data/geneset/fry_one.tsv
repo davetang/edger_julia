@@ -1,0 +1,3 @@
+# kind=table types=character,integer,character,double,double nrow=1
+rownames	NGenes	Direction	PValue	PValue.Mixed
+set1	20	Down	2.2971203230948051e-12	9.4592302141435683e-13

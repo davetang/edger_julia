@@ -54,4 +54,7 @@ using .RefTools
     @testset "differential splicing" begin
         include("test_splice.jl")
     end
+    @testset "gene set tests" begin
+        include("test_geneset.jl")
+    end
 end
