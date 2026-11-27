@@ -478,6 +478,12 @@ A fitted negative binomial GLM for every gene (edgeR's `DGEGLM`), returned by
 `coef_names` (design column names, if known), `offset`, `dispersion`,
 `weights`, `prior_count`, `samples`, `genes`, `rownames`, `colnames`,
 `AveLogCPM`.
+
+A fit from [`glmQLFit`](@ref) also has the quasi-likelihood fields
+`df_prior`, `s2_post` and `s2_prior` (the empirical Bayes prior degrees of
+freedom, posterior and prior QL dispersions), and either `df_residual_adj`,
+`deviance_adj` and `average_ql_dispersion` (the default method) or
+`df_residual_zeros` (`legacy = true`). Unused fields are `nothing`.
 """
 mutable struct DGEGLM
     coefficients::Matrix{Float64}
@@ -500,6 +506,14 @@ mutable struct DGEGLM
     rownames::Vector{String}
     colnames::Vector{String}
     AveLogCPM::Union{Nothing,Vector{Float64}}
+    # Quasi-likelihood (glmQLFit)
+    df_residual_zeros::Union{Nothing,Vector{Float64}}
+    df_residual_adj::Union{Nothing,Vector{Float64}}
+    deviance_adj::Union{Nothing,Vector{Float64}}
+    average_ql_dispersion::Union{Nothing,Float64}
+    df_prior::Union{Nothing,Float64,Vector{Float64}}
+    s2_post::Union{Nothing,Vector{Float64}}
+    s2_prior::Union{Nothing,Float64,Vector{Float64}}
 end
 
 Base.size(fit::DGEGLM) = size(fit.fitted_values)
@@ -616,7 +630,7 @@ function glmFit(y::AbstractMatrix{<:Real}; design=nothing, dispersion=nothing, o
                   Float64(prior_count), nothing, nothing,
                   rownames === nothing ? string.(1:ntag) : String.(rownames),
                   colnames === nothing ? ["Sample$j" for j in 1:nlib] : String.(colnames),
-                  nothing)
+                  nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing)
 end
 
 # edgeR's pred_fc_mat: add library-size-scaled prior counts (per gene, as a

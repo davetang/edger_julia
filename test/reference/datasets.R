@@ -42,3 +42,33 @@ sparse_data <- function()
 	storage.mode(counts) <- "integer"
 	list(counts = counts, group = group)
 }
+
+ql_data <- function()
+# For the quasi-likelihood tests: 600 genes x 9 libraries in three groups of
+# 3, crossed with a batch effect. Genewise dispersions scatter around an
+# abundance trend (scaled inverse chi-square on 8 df), 12 genes are outliers
+# with dispersion 1, genes 1-20 are up 3-fold in group B and genes 21-40 down
+# 4-fold in group C. Genes 100-101 are all zero and gene 102 is absent from
+# group C. Genes are named g1, g2, ...
+{
+	set.seed(4417)
+	ngenes <- 600L
+	group <- factor(rep(c("A", "B", "C"), each = 3L))
+	batch <- factor(rep(1:3, 3L))
+	lib_size <- round(runif(9L, 0.5e6, 2e6))
+	abundance <- rgamma(ngenes, shape = 0.5, rate = 0.5) / ngenes
+	trend <- 0.02 + 0.2 / sqrt(abundance * 1e6 / 50 + 1)
+	disp <- trend * 8 / rchisq(ngenes, df = 8)
+	disp[sample(ngenes, 12L)] <- 1
+	fold <- matrix(1, ngenes, 9L)
+	fold[1:20, 4:6] <- 3
+	fold[21:40, 7:9] <- 1 / 4
+	batch_fx <- c(1, 1.3, 0.8)[as.integer(batch)]
+	mu <- outer(abundance, lib_size) * fold * matrix(batch_fx, ngenes, 9L, byrow = TRUE)
+	counts <- matrix(rnbinom(ngenes * 9L, mu = mu, size = 1 / disp), ngenes, 9L)
+	counts[c(100L, 101L), ] <- 0L
+	counts[102L, 7:9] <- 0L
+	storage.mode(counts) <- "integer"
+	rownames(counts) <- paste0("g", seq_len(ngenes))
+	list(counts = counts, group = group, batch = batch)
+}

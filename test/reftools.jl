@@ -148,12 +148,14 @@ function close_to_ref(actual, expected; rtol::Real=RTOL_EXACT, atol::Real=0.0, n
 end
 
 """
-    check_table(actual::DataFrame, expected::NamedTuple; kwargs...) -> Bool
+    check_table(actual::DataFrame, expected::NamedTuple; cols=(;), kwargs...) -> Bool
 
 Same column names in the same order, and every column close (numbers) or
-equal (everything else), using `close_to_ref` with `kwargs`.
+equal (everything else), using `close_to_ref` with `kwargs`. `cols` maps
+column names to tolerances that override `kwargs` for that column, e.g.
+`cols=(F=(atol=1e-8,),)`.
 """
-function check_table(actual, expected::NamedTuple; kwargs...)
+function check_table(actual, expected::NamedTuple; cols=(;), kwargs...)
     an = collect(String.(propertynames(actual)))
     en = collect(String.(keys(expected)))
     if an != en
@@ -164,7 +166,8 @@ function check_table(actual, expected::NamedTuple; kwargs...)
     for name in en
         a = getproperty(actual, Symbol(name))
         e = expected[Symbol(name)]
-        good = close_to_ref(a, e; kwargs...)
+        kw = haskey(cols, Symbol(name)) ? merge(NamedTuple(kwargs), cols[Symbol(name)]) : kwargs
+        good = close_to_ref(a, e; kw...)
         good || @info "check_table: column $name differs"
         ok &= good
     end

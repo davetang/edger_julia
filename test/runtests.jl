@@ -2,7 +2,7 @@
 
 using EdgeR
 using CategoricalArrays: categorical, levels
-using DataFrames: DataFrame, names
+using DataFrames: DataFrame, Not, names, select
 using LinearAlgebra: diagm
 using Logging
 using Test
@@ -37,5 +37,11 @@ using .RefTools
     end
     @testset "dispersion" begin
         include("test_dispersion.jl")
+    end
+    @testset "quasi-likelihood" begin
+        include("test_ql.jl")
+    end
+    @testset "robust estimators and R numerics" begin
+        include("test_robust.jl")
     end
 end

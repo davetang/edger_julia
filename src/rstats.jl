@@ -8,6 +8,7 @@
 # - lm.fit and lm.wfit (LINPACK dqrls: dqrdc2 + dqrsl)
 # - statmod's logmdigamma; limma's trigammaInverse, chooseLowessSpan, loessFit and
 #   weightedLowess (weighted_lowess.c)
+# - R's lowess (clowess in src/library/stats/src/lowess.c)
 #
 # R is GPL (>= 2); limma is GPL (>= 2).
 #
@@ -672,12 +673,176 @@ function weightedLowess(x::AbstractVector{<:Real}, y::AbstractVector{<:Real}, w:
     return out
 end
 
+# ---------------------------------------------------------------------------
+# R's lowess: clowess in src/library/stats/src/lowess.c (R 4.6). edgeR
+# carries the same algorithm as Fortran (src/lowess.f) for its QL dispersion
+# trend.
+
+function _lowest!(w, x, y, n, xs, nleft, nright, userw, rw)
+    range = x[n] - x[1]
+    h = max(xs - x[nleft], x[nright] - xs)
+    h9 = 0.999 * h
+    h1 = 0.001 * h
+    a = 0.0
+    j = nleft
+    while j <= n
+        w[j] = 0.0
+        r = abs(x[j] - xs)
+        if r <= h9
+            if r <= h1
+                w[j] = 1.0
+            else
+                q = r / h
+                q = 1.0 - q * q * q
+                w[j] = q * q * q
+            end
+            userw && (w[j] *= rw[j])
+            a += w[j]
+        elseif x[j] > xs
+            break
+        end
+        j += 1
+    end
+    nrt = j - 1
+    a <= 0 && return (0.0, false)
+    for j in nleft:nrt
+        w[j] /= a
+    end
+    if h > 0
+        a = 0.0
+        for j in nleft:nrt
+            a += w[j] * x[j]
+        end
+        b = xs - a
+        c = 0.0
+        for j in nleft:nrt
+            d = x[j] - a
+            c += w[j] * (d * d)
+        end
+        if sqrt(c) > 0.001 * range
+            b /= c
+            for j in nleft:nrt
+                w[j] *= (b * (x[j] - a) + 1.0)
+            end
+        end
+    end
+    ys = 0.0
+    for j in nleft:nrt
+        ys += w[j] * y[j]
+    end
+    return (ys, true)
+end
+
+"""
+    clowess(x, y, f, nsteps, delta)
+
+R's `clowess`: the lowess smooth of `y` against `x`, which must be sorted
+increasingly. `nsteps` robustness iterations; points within `delta` of the
+last fitted point are interpolated.
+"""
+function clowess(x::Vector{Float64}, y::Vector{Float64}, f::Real, nsteps::Integer, delta::Real)
+    n = length(x)
+    ys = zeros(n)
+    n == 0 && return ys
+    if n < 2
+        ys[1] = y[1]
+        return ys
+    end
+    rw = zeros(n)
+    res = zeros(n)
+    ns = max(min(trunc(Int, f * n + 1e-7), n), 2)
+    iter = 1
+    while iter <= nsteps + 1
+        nleft, nright, last, i = 1, ns, 0, 1
+        while true
+            while nright < n
+                d1 = x[i] - x[nleft]
+                d2 = x[nright+1] - x[i]
+                d1 <= d2 && break
+                nleft += 1
+                nright += 1
+            end
+            fit, ok = _lowest!(res, x, y, n, x[i], nleft, nright, iter > 1, rw)
+            ys[i] = ok ? fit : y[i]
+            if last < i - 1
+                denom = x[i] - x[last]
+                for j in last+1:i-1
+                    alpha = (x[j] - x[last]) / denom
+                    ys[j] = alpha * ys[i] + (1.0 - alpha) * ys[last]
+                end
+            end
+            last = i
+            cut = x[last] + delta
+            i = last + 1
+            while i <= n
+                x[i] > cut && break
+                if x[i] == x[last]
+                    ys[i] = ys[last]
+                    last = i
+                end
+                i += 1
+            end
+            i = max(last + 1, i - 1)
+            last >= n && break
+        end
+        for i in 1:n
+            res[i] = y[i] - ys[i]
+        end
+        sc = 0.0
+        for i in 1:n
+            sc += abs(res[i])
+        end
+        sc /= n
+        iter > nsteps && break
+        for i in 1:n
+            rw[i] = abs(res[i])
+        end
+        m1 = n ÷ 2 + 1
+        m2 = n - m1 + 1
+        srt = sort(rw)
+        cmad = 3.0 * (srt[m1] + srt[m2])
+        cmad < 1e-7 * sc && break
+        c9 = 0.999 * cmad
+        c1 = 0.001 * cmad
+        for i in 1:n
+            r = abs(res[i])
+            if r <= c1
+                rw[i] = 1.0
+            elseif r <= c9
+                q = r / cmad
+                q = 1.0 - q * q
+                rw[i] = q * q
+            else
+                rw[i] = 0.0
+            end
+        end
+        iter += 1
+    end
+    return ys
+end
+
+"""
+    lowess(x, y; f=2/3, iter=3, delta=0.01 * (maximum(x) - minimum(x)))
+
+R's `lowess`: returns `(x, y)` with `x` sorted (ties kept in their original
+order) and `y` the smoothed values.
+"""
+function lowess(x::AbstractVector{<:Real}, y::AbstractVector{<:Real}; f::Real=2 / 3, iter::Integer=3, delta=nothing)
+    length(x) == length(y) || throw(DimensionMismatch("x and y lengths differ"))
+    o = r_order(Float64.(x))
+    xs = Float64.(x[o])
+    delta === nothing && (delta = isempty(xs) ? 0.0 : 0.01 * (xs[end] - xs[1]))
+    iter < 0 && throw(ArgumentError("'iter' must be finite and >= 0"))
+    (isfinite(delta) && delta >= 0) || throw(ArgumentError("'delta' must be finite and > 0"))
+    return (x=xs, y=clowess(xs, Float64.(y[o]), f, iter, delta))
+end
+
 """
     loessFit(y, x; weights=nothing, span=0.3, iterations=4, min_weight=1e-5, max_weight=1e5)
 
-limma's `loessFit` with prior weights (its default `weightedLowess`
-method). Returns the fitted values. Unweighted fits (R's `lowess`) are not
-ported yet.
+limma's `loessFit`: R's [`lowess`](@ref) without weights (or with equal
+weights), otherwise its default `weightedLowess` method. Returns the fitted
+values.
 """
 function loessFit(y::AbstractVector{<:Real}, x::AbstractVector{<:Real}; weights=nothing, span::Real=0.3,
                   iterations::Integer=4, min_weight::Real=1e-5, max_weight::Real=1e5)
@@ -694,12 +859,21 @@ function loessFit(y::AbstractVector{<:Real}, x::AbstractVector{<:Real}; weights=
         return fitted
     end
     min_weight = max(min_weight, 0)
-    weights === nothing && throw(ArgumentError("unweighted loessFit (R's lowess) is not ported yet"))
-    wobs = Float64.(weights[obs])
-    wobs[isnan.(wobs)] .= 0
-    wobs = min.(max.(wobs, min_weight), max_weight)
-    maximum(wobs) - minimum(wobs) < 1e-15 &&
-        throw(ArgumentError("loessFit with equal weights uses R's lowess, which is not ported yet"))
+    if weights !== nothing
+        length(weights) == n || throw(DimensionMismatch("y and weights have different lengths"))
+        wobs = Float64.(weights[obs])
+        wobs[isnan.(wobs)] .= 0
+        wobs = min.(max.(wobs, min_weight), max_weight)
+        maximum(wobs) - minimum(wobs) < 1e-15 && (weights = nothing)
+    end
+    if weights === nothing
+        o = r_order(xobs)
+        lo = lowess(xobs, yobs; f=span, iter=iterations - 1)
+        fo = similar(yobs)
+        fo[o] = lo.y
+        fitted[obs] = fo
+        return fitted
+    end
     nwobs = min_weight > 0 ? nobs : count(>(0), wobs)
     if nwobs < 4 + 1 / span
         if nwobs == 1

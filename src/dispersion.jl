@@ -7,9 +7,9 @@
 # Lizhong Chen. estimateDisp.default last modified 19 Nov 2026.
 #
 # Not yet ported: estimateDisp's classic mode (no design; needs
-# equalizeLibSizes and the conditional likelihood, Phase 5), its robust
-# option (needs fitFDistRobustly), estimateGLMTrendedDisp, and the Pearson
-# and deviance methods of estimateGLMCommonDisp.
+# equalizeLibSizes and the conditional likelihood, Phase 5),
+# estimateGLMTrendedDisp, and the Pearson and deviance methods of
+# estimateGLMCommonDisp.
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -238,7 +238,8 @@ end
 """
     estimateDisp(y::DGEList; design=nothing, prior_df=nothing, trend_method="locfit",
                  tagwise=true, span=nothing, legacy_span=false, min_row_sum=5,
-                 grid_length=21, grid_range=(-10, 10), robust=false, tol=1e-6)
+                 grid_length=21, grid_range=(-10, 10), robust=false, winsor_tail_p=(0.05, 0.1),
+                 tol=1e-6)
     estimateDisp(counts; design=nothing, group=nothing, lib_size=nothing, offset=nothing,
                  weights=nothing, <same keywords>)
 
@@ -255,8 +256,12 @@ For a `DGEList`, returns a copy with `common_dispersion`,
 `trended_dispersion`, `tagwise_dispersion`, `AveLogCPM`, `trend_method`,
 `prior_df`, `prior_n` and `span` set. For a matrix, returns a NamedTuple.
 
+With `robust = true` the prior degrees of freedom are estimated robustly, so
+outlying genes are squeezed less; `prior_df` and `prior_n` are then one
+value per gene (`Inf` for genes below `min_row_sum`).
+
 Only the GLM mode (a `design` is given, or an offset matrix) is ported so
-far; `robust = true` is not yet available.
+far.
 """
 function estimateDisp(y::DGEList; design=nothing, prior_df=nothing, trend_method="locfit", tagwise::Bool=true,
                       span=nothing, legacy_span::Bool=false, min_row_sum::Real=5, grid_length::Integer=21,
@@ -286,7 +291,6 @@ function estimateDisp(y::AbstractMatrix{<:Real}; design=nothing, group=nothing, 
     ntags == 0 && return (span=span, prior_df=prior_df, prior_n=nothing)
     trend_method = String(trend_method)
     trend_method in TREND_METHODS || throw(ArgumentError("trend_method must be one of $(join(TREND_METHODS, ", "))"))
-    robust && throw(ArgumentError("robust = true is not ported yet (it needs limma's fitFDistRobustly)"))
 
     g = group === nothing ? categorical(fill("1", nlibs)) : droplevels!(categorical(collect(group)))
     length(g) == nlibs || throw(DimensionMismatch("Incorrect length of group."))
@@ -379,7 +383,8 @@ function estimateDisp(y::AbstractMatrix{<:Real}; design=nothing, group=nothing, 
         s2 = glmfit.deviance ./ df_residual
         s2[df_residual .== 0] .= 0
         s2 = max.(s2, 0)
-        fit = squeezeVar(s2, df_residual; covariate=AveLogCPM === nothing ? nothing : AveLogCPM[sel])
+        fit = squeezeVar(s2, df_residual; covariate=AveLogCPM === nothing ? nothing : AveLogCPM[sel],
+                         robust, winsor_tail_p)
         prior_df = fit.df_prior
     end
     ncoefs = size(X, 2)
@@ -392,7 +397,19 @@ function estimateDisp(y::AbstractMatrix{<:Real}; design=nothing, group=nothing, 
         temp_n = prior_n isa Real ? (too_large ? 1e6 : prior_n) : ifelse.(too_large, 1e6, prior_n)
         out2 = WLEB(spline_pts, l0; prior_n=temp_n, covariate=AveLogCPM === nothing ? nothing : AveLogCPM[sel],
                     trend_method, span, legacy_span=false, overall=false, trend=false, m0=m0)
-        tagwise_dispersion[sel] = 0.1 .* 2 .^ out2.individual
+        if !robust
+            tagwise_dispersion[sel] = 0.1 .* 2 .^ out2.individual
+        else
+            # Genes with near-infinite prior df keep the trended dispersion
+            keep = too_large isa Bool ? fill(!too_large, nsel) : .!too_large
+            tagwise_dispersion[findall(sel)[keep]] = 0.1 .* 2 .^ out2.individual[keep]
+        end
+    end
+    if robust
+        temp_df, temp_n = prior_df, prior_n
+        prior_df, prior_n = fill(Inf, ntags), fill(Inf, ntags)
+        prior_df[sel] .= temp_df
+        prior_n[sel] .= temp_n
     end
 
     return (common_dispersion=common_dispersion, trended_dispersion=trended_dispersion,

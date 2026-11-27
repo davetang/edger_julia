@@ -9,13 +9,14 @@ that edgeR release.
 This is an unofficial port. It is not affiliated with or endorsed by the edgeR
 authors.
 
-**Status:** early development. Phases 0–3 are done: `DGEList`, `cpm`,
-`aveLogCPM`, `normLibSizes`, `filterByExpr`, negative binomial GLMs with
-likelihood ratio tests (`glmFit`, `glmLRT`, `topTags`, `decideTests`) and
-dispersion estimation (`estimateDisp` with a design, `estimateGLMCommonDisp`,
-`estimateGLMTagwiseDisp`), all matching edgeR closely on the reference
-tests. Quasi-likelihood tests (`glmQLFit`) come next. See
-[PLAN.md](PLAN.md) for the roadmap.
+**Status:** early development; the v0.1 milestone (Phases 0–4) is done.
+Ported: `DGEList`, `cpm`, `aveLogCPM`, `normLibSizes`, `filterByExpr`,
+negative binomial GLMs with likelihood ratio tests (`glmFit`, `glmLRT`,
+`topTags`, `decideTests`), dispersion estimation (`estimateDisp` with a
+design, including `robust = true`), and the quasi-likelihood pipeline
+(`glmQLFit`, `glmQLFTest` with UPSHOT/TREAT thresholds, `glmTreat`), all
+matching edgeR closely on the reference tests. The classic `exactTest`
+pipeline comes next. See [PLAN.md](PLAN.md) for the roadmap.
 
 ```julia
 using EdgeR
@@ -24,12 +25,17 @@ y = getindex(y, filterByExpr(y), :; keep_lib_sizes=false)   # y[keep, , keep.lib
 y = normLibSizes(y)                 # TMM by default
 logcpm = cpm(y; log=true)
 
-design = [ones(6) [0, 0, 0, 1, 1, 1]]
-y = estimateDisp(y; design)         # common, trended and tagwise dispersions
-fit = glmFit(y; design)             # uses the tagwise dispersions
-lrt = glmLRT(fit)                   # test the last coefficient
-topTags(lrt)
+fit = glmQLFit(y; robust=true)      # design ~group: "(Intercept)", "groupB"
+qlf = glmQLFTest(fit; coef="groupB")
+topTags(qlf)
+tr = glmTreat(fit; coef="groupB", lfc=log2(1.5))   # fold changes above 1.5
+topTags(tr)
 ```
+
+For other designs pass `design`, a matrix or a `DataFrame` whose column names
+name the coefficients, and test contrasts with `contrast=[-1, 1, 0]`. The
+likelihood ratio pipeline is `estimateDisp(y; design)`, `glmFit` and
+`glmLRT`.
 
 ## Design in brief
 

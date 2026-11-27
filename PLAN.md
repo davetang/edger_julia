@@ -83,7 +83,18 @@ porting.
   of flat likelihoods found by `optimize()`, such as `prior_df` (an
   objective that agrees with R's to 2e-12 still moves the optimum by 1e-7
   relative; tested at 1e-6, with a test on R's exact inputs to show the
-  noise is not a porting error).
+  noise is not a porting error). `glmQLFit`'s own NB dispersion is such an
+  optimum too (Brent's method with tolerance 1e-5): it agrees with R's to
+  3e-8, and everything downstream of it to 1e-7, so the tests check the QL
+  machinery tightly with the dispersion given, and the default fit at 1e-6.
+- **R's distribution functions:** `pnorm`, `dnorm` and `qnorm` are R's own
+  algorithms and match bit for bit. `pf`, `pt` and `pchisq` call
+  SpecialFunctions' incomplete beta and gamma (TOMS 708 and
+  DiDonato-Morris, as R does) with R's argument handling: 1e-13 or better.
+  Quantiles (`qf`, `qchisq`) use SpecialFunctions' inverses, checked
+  against the forward tail and corrected by root finding when they miss:
+  about 1e-13. Far log tails use continued fractions; there R itself is off
+  by up to 4e-11 (checked in BigFloat), so log-tail tests use 1e-10.
 - **Data sets:** the simulated set in `cases/smoke.R`, which includes all-zero
   genes, a gene absent in one group and one dominant gene; cases taken from
   edgeR's own `tests/edgeR-Tests.R`; later, one small real data set and the
@@ -158,23 +169,41 @@ porting.
   `prior_df` 3e-7 (see "Testing": it is the optimum of a flat likelihood).
 - Deferred: `estimateDisp` without a design ("classic" mode, needs
   `equalizeLibSizes` and the conditional likelihood) to Phase 5; its
-  `robust` option to Phase 4 (needs `fitFDistRobustly`);
+  `robust` option to Phase 4 (needs `fitFDistRobustly`; done there);
   `estimateGLMTrendedDisp` to Phase 6 (its bin methods jitter with
   `runif()` in `cutWithMinN`, and the power and spline methods need R's
   Nelder-Mead `optim`); the Pearson and deviance methods of
   `estimateGLMCommonDisp` (need R's `uniroot`); unweighted `loessFit` (R's
-  `lowess`).
+  `lowess`; done in Phase 4).
 
-### Phase 4: quasi-likelihood (milestone v0.1)
-- [ ] limma: `fitFDistRobustly` and the robust branch of
-      `fitFDistUnequalDF1` (then `estimateDisp(robust = true)`), `zscoreT`;
-      R's F tail (`pf`) with its branch choice, as a naive `beta_inc` loses
-      precision near p = 1
-- [ ] `glmQLFit`: the default method (`legacy = false`: adjusted deviances,
-      `compute_adj_vec`, `compute_ave_qd`, `ql_*.c`) and `legacy = true`
-- [ ] `glmQLFTest`, `glmTreat`, `plotQLDisp` data
-- [ ] End-to-end check: the User's Guide quasi-likelihood workflow gives the
-      same `topTags` table as R
+### Phase 4: quasi-likelihood (done; milestone v0.1)
+- [x] limma: `fitFDistRobustly` (with statmod's `gauss.quad.prob`, R's
+      `uniroot`, `approx` and trimmed `mean`), the robust branch of
+      `fitFDistUnequalDF1`, robust `squeezeVar`, then
+      `estimateDisp(robust = true)`; `contrastAsCoef`, `zscoreT`
+- [x] R numerics (`src/rdist.jl`): `pf`, `pt`, `pchisq`, `pnorm`, `dnorm`,
+      the F density, `qf`, `qchisq`, `qnorm`, `uniroot`; R's `lowess`
+      (also giving limma's unweighted `loessFit`)
+- [x] `glmQLFit`, default method: the top-gene Cox-Reid dispersion
+      (`coxreid.c`), the Chebyshev bias and variance weights
+      (`ql_weights.c`, tables copied by script), adjusted deviances and
+      degrees of freedom and the average QL dispersion (`ql_glm.c`, with
+      LINPACK hat values and edgeR's Fortran lowess); and `legacy = true`
+- [x] `glmQLFTest` with coefficients, contrasts, fold-change thresholds
+      (UPSHOT and TREAT, `ftest.c`) and the Poisson bound for legacy fits;
+      `glmTreat` (QL and LRT fits, interval and worst-case nulls, legacy)
+- [x] End-to-end: the User's Guide quasi-likelihood workflow
+      (`filterByExpr`, `normLibSizes`, `estimateDisp(robust = TRUE)`,
+      `glmQLFit(robust = TRUE)`, `glmQLFTest` with a contrast, `topTags`,
+      `decideTests`, `glmTreat`) gives R's tables
+- Agreement with R: with the NB dispersion given, `s2_post` within 3e-12,
+  `df_prior` 5e-13, p-values 1e-10, F 2e-11; the default fit (dispersion
+  estimated) 3e-8 in the dispersion and 7e-8 downstream; robust prior df
+  (`fitFDistRobustly`) to 1e-8 with identical `uniroot` iteration counts.
+  On 20,000 genes x 12 libraries `glmQLFit` takes about 0.5 s.
+- Moved to Phase 6: `plotQLDisp` (plots). Not ported: `nthreads`,
+  `glmQLFit` for `SummarizedExperiment`, the binomial QL functions
+  (`binQLFit` and friends, `ql_bin.c`).
 
 ### Phase 5: classic pipeline
 - [ ] `estimateCommonDisp` (qCML), `equalizeLibSizes`, `q2qnbinom`,
@@ -212,6 +241,11 @@ porting.
 | `topTags` when no gene passes `p_value` | an empty `data.frame` | a `TopTags` with an empty table | keeps the return type stable |
 | `decideTests` | a one-column `TestResults` matrix; `NA` for missing p-values | a `Vector{Int}` of -1/0/1; 0 for missing p-values | |
 | `estimateDisp(trend_method = "none")` with genes below `min_row_sum` | fails: "non-conformable arrays" | works | edgeR sizes the shared likelihood with one row per gene rather than per kept gene |
+| `qf`, `qchisq` (TREAT/UPSHOT F statistics, `fitFDistRobustly`) | R's `qbeta`/`qgamma` | SpecialFunctions' inverses, checked and corrected by root finding | R's `qbeta` is not ported; agreement about 1e-13 |
+| `qnorm` for `log_p` probabilities below about 1e-300 | AS 241 plus Newton steps (R >= 4.3) | AS 241 only | only reachable through legacy `glmTreat` with enormous statistics |
+| Far log tails of `pf` | TOMS 708's log-scale path | continued fraction | ours is the more accurate (checked in BigFloat); differences up to 4e-11 |
+| Names of the logFC columns of a multi-contrast test | the contrast matrix's column names | the column names of a `DataFrame` contrast; numbered for a plain matrix | Julia matrices have no column names |
+| `glmTreat` with several coefficients | not checked (undefined results) | `ArgumentError` | it tests a single coefficient or contrast |
 
 ## Upstream issues found while porting
 
@@ -237,3 +271,6 @@ Worth reporting to the edgeR maintainers:
 - `dispCoxReidInterpolateTagwise`: the `Recall()` for genes passing
   `min.row.sum` does not pass `grid.range` on, so a non-default grid range
   applies only when no gene is filtered.
+- limma `fitFDistUnequalDF1` (minor, error messages only): an NA covariate
+  stops with "prior.weights contain NA values", and wrong-length
+  `prior.weights` with "x and covariate are different lengths".

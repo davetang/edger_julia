@@ -26,17 +26,22 @@ end
 """
     DGELRT
 
-Likelihood ratio test results from [`glmLRT`](@ref): `table` (a DataFrame
-with `rownames`, `logFC`, `logCPM`, `LR`, `PValue`), `comparison` (the
-coefficient or contrast tested), `df_test`, and the fit itself in `fit`.
-Fields of the fit can be read directly too (`lrt.coefficients`), as in R.
+Test results from [`glmLRT`](@ref), [`glmQLFTest`](@ref) and
+[`glmTreat`](@ref): `table` (a DataFrame with `rownames`, `logFC`, `logCPM`,
+then `LR` or `F`, and `PValue`), `comparison` (the coefficient or contrast
+tested), `df_test`, `df_total` (QL tests), `lfc` (the fold-change threshold
+of a TREAT test, if any), and the fit itself in `fit`. Fields of the fit can
+be read directly too (`lrt.coefficients`), as in R.
 """
 struct DGELRT
     fit::DGEGLM
     table::DataFrame
     comparison::Union{Nothing,String,Vector{String}}
-    df_test::Vector{Float64}
+    df_test::Union{Nothing,Float64,Vector{Float64}}
+    df_total::Union{Nothing,Vector{Float64}}
+    lfc::Union{Nothing,Float64,Vector{Float64}}
 end
+DGELRT(fit, table, comparison, df_test) = DGELRT(fit, table, comparison, df_test, nothing, nothing)
 
 function Base.getproperty(x::DGELRT, s::Symbol)
     s in fieldnames(DGELRT) && return getfield(x, s)
@@ -60,7 +65,9 @@ takes precedence: the design is reparametrized so the contrasts become
 coefficients, exactly as edgeR does.
 
 Returns a [`DGELRT`](@ref). With one coefficient the table has a `logFC`
-column (log2 fold change); with several, one `logFC_<name>` column each.
+column (log2 fold change); with several, one `logFC_<name>` column each,
+named after the design columns, or after the columns of a `DataFrame`
+contrast (numbered for a plain matrix).
 """
 function glmLRT(glmfit::DGEGLM; coef=size(glmfit.design, 2), contrast=nothing)
     fit = copy(glmfit)
@@ -87,6 +94,7 @@ function glmLRT(glmfit::DGEGLM; coef=size(glmfit.design, 2), contrast=nothing)
         logFC = fit.coefficients[:, idx] ./ LN2
         lfc_names = coef_names === nothing ? string.(1:length(idx)) : coef_names[idx]
     else
+        cnames = contrast isa DataFrame ? names(contrast) : nothing
         C = contrast isa AbstractVector ? reshape(Vector{Float64}(contrast), :, 1) : Matrix{Float64}(contrast)
         size(C, 1) == size(fit.coefficients, 2) ||
             throw(DimensionMismatch("contrast vector of wrong length, should be equal to number of coefficients in the linear model."))
@@ -95,7 +103,7 @@ function glmLRT(glmfit::DGEGLM; coef=size(glmfit.design, 2), contrast=nothing)
         ncontrasts == 0 && throw(ArgumentError("contrasts are all zero"))
         idx = collect(1:ncontrasts)
         logFC = (fit.coefficients * C) ./ LN2
-        lfc_names = string.(1:size(C, 2))
+        lfc_names = cnames === nothing ? string.(1:size(C, 2)) : cnames
         if ncontrasts > 1
             comparison = "LR test on $ncontrasts degrees of freedom"
         else

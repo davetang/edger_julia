@@ -94,7 +94,6 @@ let case = "dispersion"
         check_sv("sv_zero_cov", squeezeVar(s2, r("sv_df_zero"); covariate=x))
         check_sv("sv_uneq", squeezeVar(s2, r("sv_df_uneq")))
         check_sv("sv_uneq_cov", squeezeVar(s2, r("sv_df_uneq"); covariate=x))
-        @test_throws ArgumentError squeezeVar(s2, fill(4, 150); robust=true)
     end
 
     @testset "prior df with R's exact inputs" begin
@@ -150,7 +149,6 @@ let case = "dispersion"
         # edgeR fails here ("non-conformable arrays"); the port does not
         @test estimateDisp(y; design=X2, trend_method="none").tagwise_dispersion isa Vector
         @test_throws ArgumentError estimateDisp(y)              # classic mode not ported yet
-        @test_throws ArgumentError estimateDisp(y; design=X2, robust=true)
     end
 
     @testset "estimateGLMCommonDisp and estimateGLMTagwiseDisp" begin
