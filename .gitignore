@@ -1,0 +1,11 @@
+# Julia: a package does not commit its resolved environment
+Manifest.toml
+Manifest-v*.toml
+/docs/build/
+
+# Upstream R sources and tarballs fetched by setup.sh
+/vendor/
+
+# R session leftovers
+.Rhistory
+.RData

@@ -1,0 +1,5 @@
+# kind=table types=character,double,double,character,logical,integer nrow=3
+rownames	logFC	PValue	group	keep	count
+g1	1.25	9.9999999999999998e-13	A	TRUE	10
+g2	-0.5	0.5	B	FALSE	0
+g3	NA	1	A	NA	NA

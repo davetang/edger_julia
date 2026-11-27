@@ -1,0 +1,8 @@
+# Written by test/reference/make_refs.R; do not edit.
+r = "4.6.2"
+edgeR = "5.0.0"
+limma = "4.0.0"
+statmod = "1.5.2"
+bioconductor = "3.24"
+lapack = "3.12.0"
+blas = "libopenblasp-r0.3.34.so"

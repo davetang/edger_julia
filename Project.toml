@@ -1,0 +1,16 @@
+name = "EdgeR"
+uuid = "e4c777e8-4a14-485a-a17b-b8b116db40cf"
+authors = ["Dave Tang"]
+version = "0.1.0-DEV"
+
+[compat]
+TOML = "1"
+Test = "1"
+julia = "1.10"
+
+[extras]
+TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["TOML", "Test"]
