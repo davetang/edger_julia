@@ -104,13 +104,16 @@ porting.
 - **Data sets:** the simulated set in `cases/smoke.R`, which includes all-zero
   genes, a gene absent in one group and one dominant gene; cases taken from
   edgeR's own `tests/edgeR-Tests.R`; the edgeR User's Guide workflows on
-  simulated data in the vignette and `compare/`. Still to do: a real data
-  set.
+  simulated data in the vignette and `compare/`; and four public RNA-seq
+  data sets (fly, mouse and human; 7 to 101 libraries) in
+  `compare/run_public.sh`, where every DE call agrees with edgeR's.
 - **Whole analyses:** `compare/run.sh` runs the standard workflows (QL,
   robust QL, TREAT, LRT, robust LRT, classic) in R and Julia on any count
   table and sample sheet and compares every result; it fails if any DE call
-  differs. On the vignette's data and on the 20,000 x 50 benchmark data
-  every DE call is the same, with p-values within 3e-8. (It found that
+  differs. On the vignette's data, the 20,000 x 50 benchmark data and
+  four public data sets (`compare/run_public.sh`: pasilla, GSE60450,
+  Pickrell, Montgomery and Cheung) every DE call is the same, with p-values
+  within 3e-8. (It found that
   `filterByExpr` rejected a `DataFrame` design, now fixed and tested.)
 - **The vignette** (`vignettes/edgeR-users.md`) is run by the tests
   (`test/test_vignette.jl`), so its code keeps working;

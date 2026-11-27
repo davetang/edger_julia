@@ -12,3 +12,6 @@ Manifest-v*.toml
 
 # Simulated benchmark data (bench/make_data.R)
 /bench/data/
+
+# Public data sets downloaded by compare/public_data.R
+/compare/public/

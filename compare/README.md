@@ -85,6 +85,27 @@ then `compare/run.sh bench/data/counts.tsv bench/data/samples.tsv`) every
 DE call is the same too: 1733, 1733, 1378, 1714, 1713 and 1700 DE genes,
 p-values within 3e-8.
 
+## Public data sets
+
+`compare/public_data.R` downloads four public RNA-seq data sets (from
+Bioconductor's data packages and GEO; nothing is installed) and
+`compare/run_public.sh` runs the comparison on each:
+
+```sh
+compare/run_public.sh        # reports in compare/public/<name>/report.txt
+```
+
+| Data set | Libraries | Design | Genes tested | DE genes: QL / TREAT / LRT / exact | Calls that differ | Largest p-value difference |
+|---|---:|---|---:|---|---:|---:|
+| pasilla: Drosophila, pasilla knock-down (Brooks et al. 2011) | 7 | `~ type + condition` | 8,066 | 1153 / 160 / 1434 / 897 | 0 | 4e-9 |
+| GSE60450: mouse mammary gland (Fu et al. 2015) | 12 | `~ celltype + stage` | 15,435 | 5141 / 1497 / 5579 / 97 | 0 | 2e-9 |
+| Pickrell: human cell lines, 69 individuals (Pickrell et al. 2010) | 69 | `~ sex` | 18,189 | 74 / 20 / 81 / 81 | 0 | 2e-8 |
+| Montgomery and Cheung: human cell lines, two studies (2010) | 101 | `~ study + sex` | 6,307 | 37 / 6 / 23 / 36 | 0 | 2e-8 |
+
+Every DE call is the same in every workflow (robust variants included).
+Tested 28 Nov 2026: EdgeR.jl 0.1.0-DEV on Julia 1.13.4, edgeR 5.0.0 on R
+4.6.2.
+
 ## Why the numbers are not identical
 
 EdgeR.jl follows edgeR's code operation by operation, so most results agree

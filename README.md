@@ -71,8 +71,10 @@ about 1e-8:
 | the same with robust dispersions | 1713 | 1713 | 0 |
 | `exactTest` | 1700 | 1700 | 0 |
 
-`compare/run.sh` runs this comparison on any count table, so you can check
-your own data ([compare/README.md](compare/README.md)). The places where
+The same holds on four public RNA-seq data sets (fly, mouse and human, 7
+to 101 libraries; `compare/run_public.sh`): every DE call agrees, in every
+workflow. `compare/run.sh` runs the comparison on any count table, so you
+can check your own data ([compare/README.md](compare/README.md)). The places where
 EdgeR.jl deliberately differs from edgeR (for example, two edgeR bugs it
 does not copy) are listed in [PLAN.md](PLAN.md#deviations-from-edger).
 

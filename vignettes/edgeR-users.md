@@ -613,9 +613,10 @@ exactTest (classic)           189      189      0     100   4e-12           6e-1
 Agreement: every DE call is the same.
 ```
 
-`compare/README.md` describes the report. On larger data (20,000 genes, 50
-libraries) the agreement is the same: the same DE genes in every
-workflow, p-values within 3e-8.
+`compare/README.md` describes the report. On larger simulated data
+(20,000 genes, 50 libraries) and on four public data sets (fly, mouse and
+human, 7 to 101 libraries; `compare/run_public.sh`) the agreement is the
+same: the same DE genes in every workflow, p-values within 3e-8.
 
 ## 14. From edgeR to EdgeR.jl: a lookup table
 
