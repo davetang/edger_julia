@@ -9,14 +9,17 @@ that edgeR release.
 This is an unofficial port. It is not affiliated with or endorsed by the edgeR
 authors.
 
-**Status:** early development; the v0.1 milestone (Phases 0–4) is done.
+**Status:** early development; Phases 0–5 are done.
 Ported: `DGEList`, `cpm`, `aveLogCPM`, `normLibSizes`, `filterByExpr`,
 negative binomial GLMs with likelihood ratio tests (`glmFit`, `glmLRT`,
-`topTags`, `decideTests`), dispersion estimation (`estimateDisp` with a
-design, including `robust = true`), and the quasi-likelihood pipeline
-(`glmQLFit`, `glmQLFTest` with UPSHOT/TREAT thresholds, `glmTreat`), all
-matching edgeR closely on the reference tests. The classic `exactTest`
-pipeline comes next. See [PLAN.md](PLAN.md) for the roadmap.
+`topTags`, `decideTests`), dispersion estimation (`estimateDisp`, with or
+without a design, including `robust = true`), the quasi-likelihood pipeline
+(`glmQLFit`, `glmQLFTest` with UPSHOT/TREAT thresholds, `glmTreat`) and the
+classic pipeline (`estimateCommonDisp`, `estimateTagwiseDisp`, `exactTest`,
+`binomTest`), all matching edgeR closely on the reference tests. See
+[PLAN.md](PLAN.md) for the roadmap and for the places where this port
+deliberately differs from edgeR 5.0.0 (including two bugs it does not
+copy).
 
 ```julia
 using EdgeR
@@ -35,7 +38,13 @@ topTags(tr)
 For other designs pass `design`, a matrix or a `DataFrame` whose column names
 name the coefficients, and test contrasts with `contrast=[-1, 1, 0]`. The
 likelihood ratio pipeline is `estimateDisp(y; design)`, `glmFit` and
-`glmLRT`.
+`glmLRT`; the classic one, for two groups, is
+
+```julia
+y = estimateDisp(y)                 # no design: classic mode
+et = exactTest(y)                   # group B relative to group A
+topTags(et)
+```
 
 ## Design in brief
 

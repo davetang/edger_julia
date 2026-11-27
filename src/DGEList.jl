@@ -22,6 +22,8 @@ Fields (R component names with `.` replaced by `_`):
   `tagwise_dispersion`, `trend_method`, `prior_df`, `prior_n`, `span`:
   filled in by later steps of an analysis (for example
   [`estimateDisp`](@ref))
+- `pseudo_counts`, `pseudo_lib_size`: counts equalized to a common library
+  size, from [`equalizeLibSizes`](@ref) (and [`estimateCommonDisp`](@ref))
 
 Functions that "modify" a `DGEList` (for example [`normLibSizes`](@ref))
 return a new object. It shares the count matrix with the original, so treat
@@ -43,6 +45,8 @@ mutable struct DGEList{T<:Real}
     prior_df::Union{Nothing,Float64,Vector{Float64}}
     prior_n::Union{Nothing,Float64,Vector{Float64}}
     span::Union{Nothing,Float64}
+    pseudo_counts::Union{Nothing,Matrix{Float64}}
+    pseudo_lib_size::Union{Nothing,Float64}
 end
 
 """
@@ -132,7 +136,8 @@ function DGEList(counts::AbstractMatrix{T}; lib_size=nothing, norm_factors=nothi
     end
 
     y = DGEList{T}(Matrix{T}(counts), sam, gen, rn, cn,
-                   nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing)
+                   nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing,
+                   nothing, nothing)
 
     if remove_zeros
         allzero = [all(iszero, view(counts, i, :)) for i in 1:ntags]
@@ -151,7 +156,7 @@ function Base.copy(y::DGEList{T}) where {T}
     return DGEList{T}(y.counts, copy(y.samples), y.genes === nothing ? nothing : copy(y.genes),
                       y.rownames, y.colnames, y.offset, y.weights, y.AveLogCPM,
                       y.common_dispersion, y.trended_dispersion, y.tagwise_dispersion,
-                      y.trend_method, y.prior_df, y.prior_n, y.span)
+                      y.trend_method, y.prior_df, y.prior_n, y.span, y.pseudo_counts, y.pseudo_lib_size)
 end
 
 Base.show(io::IO, y::DGEList) = print(io, "DGEList(", size(y, 1), " genes × ", size(y, 2), " samples)")
@@ -162,7 +167,7 @@ function Base.show(io::IO, ::MIME"text/plain", y::DGEList)
     show(io, MIME("text/plain"), hcat(DataFrame(sample=y.colnames), y.samples);
          summary=false, eltypes=false, show_row_number=false)
     extras = [name for name in (:genes, :offset, :weights, :AveLogCPM, :common_dispersion,
-                                :trended_dispersion, :tagwise_dispersion, :prior_df)
+                                :trended_dispersion, :tagwise_dispersion, :prior_df, :pseudo_counts)
               if getfield(y, name) !== nothing]
     isempty(extras) || print(io, "\nalso: ", join(extras, ", "))
 end
@@ -212,7 +217,8 @@ function Base.getindex(y::DGEList{T}, i, j; keep_lib_sizes::Bool=true) where {T}
                       _take(y.offset, ri, cj), _take(y.weights, ri, cj),
                       _take(y.AveLogCPM, ri), y.common_dispersion,
                       _take(y.trended_dispersion, ri), _take(y.tagwise_dispersion, ri),
-                      y.trend_method, _take(y.prior_df, ri), _take(y.prior_n, ri), y.span)
+                      y.trend_method, _take(y.prior_df, ri), _take(y.prior_n, ri), y.span,
+                      _take(y.pseudo_counts, ri, cj), y.pseudo_lib_size)
 end
 
 """

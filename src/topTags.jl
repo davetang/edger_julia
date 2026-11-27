@@ -69,6 +69,22 @@ function p_adjust(p::AbstractVector; method="BH", n=nothing)
 end
 
 """
+    DGEExact
+
+Results of [`exactTest`](@ref): `table` (a DataFrame with `rownames`,
+`logFC`, `logCPM`, `PValue`), `comparison` (the two groups compared, the
+second relative to the first) and `genes`.
+"""
+struct DGEExact
+    table::DataFrame
+    comparison::Vector{String}
+    genes::Union{Nothing,DataFrame}
+end
+
+Base.show(io::IO, x::DGEExact) =
+    print(io, "DGEExact(", nrow(x.table), " genes, comparison: ", join(reverse(x.comparison), "-"), ")")
+
+"""
     TopTags
 
 The top-ranked genes from [`topTags`](@ref): `table` (a DataFrame),
@@ -82,8 +98,11 @@ struct TopTags
 end
 
 function Base.show(io::IO, ::MIME"text/plain", tt::TopTags)
-    c = comparison_label(tt.comparison)
-    println(io, tt.test == "exact" ? "Comparison of groups:  " : "Coefficient:  ", c)
+    if tt.test == "exact"
+        println(io, "Comparison of groups:  ", join(reverse(tt.comparison), "-"))
+    else
+        println(io, "Coefficient:  ", comparison_label(tt.comparison))
+    end
     show(io, MIME("text/plain"), tt.table; summary=false, show_row_number=false)
 end
 
@@ -92,18 +111,19 @@ _stat_columns(table::DataFrame) = filter(!=("rownames"), names(table))
 """
     topTags(object; n=10, adjust_method="BH", sort_by="PValue", p_value=1)
 
-The `n` most significant genes from a test result (a [`DGELRT`](@ref)),
+The `n` most significant genes from a test result (a [`DGELRT`](@ref) or
+[`DGEExact`](@ref)),
 with adjusted p-values in a column `FDR` (for `"BH"`, `"BY"`, `"fdr"`) or
 `FWER` (for `"holm"`, `"hochberg"`, `"hommel"`, `"bonferroni"`). Gene
 annotation is added after the `rownames` column. `sort_by` is `"PValue"`
 (ties broken by larger fold change), `"logFC"` or `"none"`; genes with
 adjusted p-value above `p_value` are dropped. Use `n=Inf` for all genes.
 """
-function topTags(object::DGELRT; n::Real=10, adjust_method="BH", sort_by="PValue", p_value::Real=1)
+function topTags(object::Union{DGELRT,DGEExact}; n::Real=10, adjust_method="BH", sort_by="PValue", p_value::Real=1)
     table = object.table
-    test = "glm"
+    test = object isa DGEExact ? "exact" : "glm"
     stats = _stat_columns(table)
-    multiple = length(stats) > 4
+    multiple = test == "glm" && length(stats) > 4
     n = min(n, nrow(table))
     n < 1 && throw(ArgumentError("No rows to output"))
 
@@ -141,14 +161,17 @@ function topTags(object::DGELRT; n::Real=10, adjust_method="BH", sort_by="PValue
 end
 
 """
-    decideTests(object::DGELRT; adjust_method="BH", p_value=0.05, lfc=0)
+    decideTests(object; adjust_method="BH", p_value=0.05, lfc=0)
 
 Classify each gene as up (`1`), down (`-1`) or not significant (`0`): the
 adjusted p-value must be below `p_value` and the absolute log2 fold change
 at least `lfc`. With several logFC columns (a multi-coefficient test) genes
 are `1` (significant) or `0`, and `lfc` applies to the largest fold change.
+Works on [`DGELRT`](@ref) and [`DGEExact`](@ref) results (for the latter,
+edgeR 5.0.0 loses the direction and the `lfc` threshold; this is what it
+intends).
 """
-function decideTests(object::DGELRT; adjust_method="BH", p_value::Real=0.05, lfc::Real=0)
+function decideTests(object::Union{DGELRT,DGEExact}; adjust_method="BH", p_value::Real=0.05, lfc::Real=0)
     table = object.table
     p = p_adjust(table.PValue; method=adjust_method)
     isDE = Int.(p .< p_value)

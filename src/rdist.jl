@@ -208,12 +208,13 @@ const _PN_Q = (1.28426009614491121, 0.468238212480865118, 0.0659881378689285515,
                0.00378239633202758244, 7.29751555083966205e-5)
 
 """
-    rpnorm(x; lower_tail=true, log_p=false)
+    rpnorm(x; mean=0, sd=1, lower_tail=true, log_p=false)
 
-R's `pnorm` (`pnorm_both`, Cody's algorithm) for the standard normal.
+R's `pnorm` (`pnorm_both`, Cody's algorithm), for a normal with `mean` and
+`sd`.
 """
-function rpnorm(x::Real; lower_tail::Bool=true, log_p::Bool=false)
-    x = Float64(x)
+function rpnorm(x::Real; mean::Real=0.0, sd::Real=1.0, lower_tail::Bool=true, log_p::Bool=false)
+    x = (Float64(x) - mean) / sd
     isnan(x) && return NaN
     isinf(x) && return x < 0 ? _dt0(lower_tail, log_p) : _dt1(lower_tail, log_p)
     lower, upper = lower_tail, !lower_tail
@@ -379,6 +380,18 @@ function _fix_quantile(x0::Float64, F, target::Float64, increasing::Bool, lo::Fl
             break
         end
     end
+    # A lower end where the log tail is -Inf (an underflowed probability):
+    # step down geometrically from the upper end instead
+    if !(isfinite(ga) && ga <= 0) && isfinite(gb) && gb >= 0
+        a = b
+        for _ in 1:3000
+            a = lo + (a - lo) / 16
+            a == lo && break
+            ga = g(a)
+            isfinite(ga) && ga <= 0 && break
+            ga > 0 && (b, gb = a, ga)
+        end
+    end
     (isfinite(ga) && isfinite(gb) && ga <= 0 <= gb) || return x0
     return zeroin2(g, a, b, ga, gb, 0.0, 1000)[1]
 end
@@ -442,12 +455,12 @@ function rqf(p::Real, df1::Real, df2::Real; lower_tail::Bool=true, log_p::Bool=f
 end
 
 """
-    rqnorm(p; lower_tail=true, log_p=false)
+    rqnorm(p; mean=0, sd=1, lower_tail=true, log_p=false)
 
-R's `qnorm` (Wichura's AS 241) for the standard normal. R's extra Newton
-steps for `log_p` probabilities below about 1e-300 are not ported.
+R's `qnorm` (Wichura's AS 241, with R's asymptotic expansions for `log_p`
+probabilities below about e^-729), for a normal with `mean` and `sd`.
 """
-function rqnorm(p::Real; lower_tail::Bool=true, log_p::Bool=false)
+function rqnorm(p::Real; mean::Real=0.0, sd::Real=1.0, lower_tail::Bool=true, log_p::Bool=false)
     p = Float64(p)
     isnan(p) && return NaN
     bd = _q_boundaries(p, -Inf, Inf, lower_tail, log_p)
@@ -456,12 +469,13 @@ function rqnorm(p::Real; lower_tail::Bool=true, log_p::Bool=false)
     q = p_ - 0.5
     if abs(q) <= 0.425
         r = 0.180625 - q * q
-        return q * (((((((r * 2509.0809287301226727 + 33430.575583588128105) * r + 67265.770927008700853) * r +
+        val = q * (((((((r * 2509.0809287301226727 + 33430.575583588128105) * r + 67265.770927008700853) * r +
                         45921.953931549871457) * r + 13731.693765509461125) * r + 1971.5909503065514427) * r +
                      133.14166789178437745) * r + 3.387132872796366608) /
-               (((((((r * 5226.495278852545925 + 28729.085735721942674) * r + 39307.89580009271061) * r +
+               (((((((r * 5226.495278852854561 + 28729.085735721942674) * r + 39307.89580009271061) * r +
                     21213.794301586595867) * r + 5394.1960214247511077) * r + 687.1870074920579083) * r +
                  42.313330701600911252) * r + 1.0)
+        return mean + sd * val
     end
     # r = sqrt(-log(min(p_, 1 - p_))), computed on the log scale when given
     lp = if log_p && ((lower_tail && q <= 0) || (!lower_tail && q > 0))
@@ -478,7 +492,7 @@ function rqnorm(p::Real; lower_tail::Bool=true, log_p::Bool=false)
               (((((((r * 1.05075007164441684324e-9 + 5.475938084995344946e-4) * r + 0.0151986665636164571966) * r +
                    0.14810397642748007459) * r + 0.68976733498510000455) * r + 1.6763848301838038494) * r +
                 2.05319162663775882187) * r + 1.0)
-    else
+    elseif r <= 27
         r -= 5.0
         val = (((((((r * 2.01033439929228813265e-7 + 2.71155556874348757815e-5) * r + 0.0012426609473880784386) * r +
                    0.026532189526576123093) * r + 0.29656057182850489123) * r + 1.7848265399172913358) * r +
@@ -486,8 +500,28 @@ function rqnorm(p::Real; lower_tail::Bool=true, log_p::Bool=false)
               (((((((r * 2.04426310338993978564e-15 + 1.4215117583164458887e-7) * r + 1.8463183175100546818e-5) * r +
                    7.868691311456132591e-4) * r + 0.0148753612908506148525) * r + 0.13692988092273580531) * r +
                 0.59983220655588793769) * r + 1.0)
+    elseif r >= 6.4e8
+        val = r * sqrt(2.0)
+    else
+        # p is very close to 0 or 1 (R >= 4.3): asymptotic expansions
+        s2 = -ldexp(lp, 1)
+        x2 = s2 - log(2π * s2)
+        if r < 36000.0
+            x2 = s2 - log(2π * x2) - 2.0 / (2.0 + x2)
+            if r < 840.0
+                x2 = s2 - log(2π * x2) + 2 * log1p(-(1 - 1 / (4 + x2)) / (2.0 + x2))
+                if r < 109.0
+                    x2 = s2 - log(2π * x2) + 2 * log1p(-(1 - (1 - 5 / (6 + x2)) / (4.0 + x2)) / (2.0 + x2))
+                    if r < 55.0
+                        x2 = s2 - log(2π * x2) +
+                             2 * log1p(-(1 - (1 - (5 - 9 / (8.0 + x2)) / (6.0 + x2)) / (4.0 + x2)) / (2.0 + x2))
+                    end
+                end
+            end
+        end
+        val = sqrt(x2)
     end
-    return q < 0 ? -val : val
+    return mean + sd * (q < 0 ? -val : val)
 end
 
 # ---------------------------------------------------------------------------

@@ -148,7 +148,6 @@ let case = "dispersion"
 
         # edgeR fails here ("non-conformable arrays"); the port does not
         @test estimateDisp(y; design=X2, trend_method="none").tagwise_dispersion isa Vector
-        @test_throws ArgumentError estimateDisp(y)              # classic mode not ported yet
     end
 
     @testset "estimateGLMCommonDisp and estimateGLMTagwiseDisp" begin

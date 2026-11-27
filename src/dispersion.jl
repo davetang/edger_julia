@@ -302,10 +302,6 @@ function estimateDisp(y::AbstractMatrix{<:Real}; design=nothing, group=nothing, 
     if !rowrepeated(offsets) && design === nothing
         design = length(levels(g)) > 1 ? group_design(g)[1] : ones(nlibs, 1)
     end
-    design === nothing && throw(ArgumentError(
-        "estimateDisp without a design (classic mode) is not ported yet; supply a design, e.g. the ~group design"))
-    X = design isa DataFrame ? Matrix{Float64}(design) : Matrix{Float64}(design)
-
     w = compress_weights(y, weights)
 
     # Genes with enough counts
@@ -319,12 +315,42 @@ function estimateDisp(y::AbstractMatrix{<:Real}; design=nothing, group=nothing, 
     spline_pts = rseq(grid_range[1], grid_range[2], grid_length)
     spline_disp = 0.1 .* 2 .^ spline_pts
     l0 = zeros(nsel, grid_length)
+    no_disp = (common_dispersion=NaN, trended_dispersion=fill(NaN, ntags), tagwise_dispersion=fill(NaN, ntags))
 
-    if size(X, 2) >= nlibs
-        @warn "No residual df: setting dispersion to NA"
-        return (common_dispersion=NaN, trended_dispersion=NaN, tagwise_dispersion=NaN)
+    if design === nothing
+        # Classic mode: conditional likelihoods of pseudo-counts
+        @info "Using classic mode."
+        X = length(levels(g)) == 1 ? ones(nlibs, 1) : group_design(g)[1]
+        if all(<=(1), [count(==(l), g) for l in levels(g)])
+            @warn "There is no replication, setting dispersion to NA."
+            return no_disp
+        end
+        eq = equalizeLibSizes(y; group=g, dispersion=0.01, lib_size)
+        ysplit = splitIntoGroups(eq.pseudo_counts[sel, :]; group=g)
+        delta = roptimize(d -> commonCondLogLikDerDelta(ysplit, d; der=0), 1e-4, 100 / (100 + 1); maximum=true, tol)
+        disp = delta / (1 - delta)
+        eq = equalizeLibSizes(y; group=g, dispersion=disp, lib_size)
+        ysplit = splitIntoGroups(eq.pseudo_counts[sel, :]; group=g)
+        grid_vals = spline_disp ./ (1 .+ spline_disp)
+        for j in 1:grid_length, gr in ysplit
+            l0[:, j] = condLogLikDerDelta(gr, grid_vals[j]; der=0) .+ l0[:, j]
+        end
+    else
+        X = Matrix{Float64}(design)
+        if size(X, 2) >= nlibs
+            @warn "No residual df: setting dispersion to NA"
+            return no_disp
+        end
+        _glm_grid_loglik!(l0, X, sely, seloffset, selweights, spline_disp)
     end
 
+    _estimateDisp_rest(y, l0, X, sel, sely, seloffset, selweights, spline_pts, ntags, nlibs, lib_size, weights;
+                       prior_df, trend_method, tagwise, span, legacy_span, robust, winsor_tail_p)
+end
+
+# The GLM-mode grid of adjusted profile likelihoods (estimateDisp.default)
+function _glm_grid_loglik!(l0, X, sely, seloffset, selweights, spline_disp)
+    grid_length = length(spline_disp)
     # Observations with zero means are dropped from each gene's design
     glmfit = glmFit(sely; design=X, offset=seloffset, dispersion=0.05, prior_count=0)
     zerofit = (glmfit.counts .< 1e-4) .& (glmfit.fitted_values .< 1e-4)
@@ -349,6 +375,15 @@ function estimateDisp(y::AbstractMatrix{<:Real}; design=nothing, group=nothing, 
             last_beta = out.beta
         end
     end
+    return l0
+end
+
+# estimateDisp.default from the grid likelihoods on: common dispersion,
+# trend, prior degrees of freedom and tagwise dispersions
+function _estimateDisp_rest(y, l0, X, sel, sely, seloffset, selweights, spline_pts, ntags, nlibs, lib_size, weights;
+                            prior_df, trend_method, tagwise, span, legacy_span, robust, winsor_tail_p)
+    grid_length = length(spline_pts)
+    nsel = count(sel)
 
     # Common dispersion
     overall = only(maximizeInterpolant(spline_pts, reshape([rsum(view(l0, :, j)) for j in 1:grid_length], 1, :)))

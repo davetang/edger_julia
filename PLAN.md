@@ -87,6 +87,12 @@ porting.
   optimum too (Brent's method with tolerance 1e-5): it agrees with R's to
   3e-8, and everything downstream of it to 1e-7, so the tests check the QL
   machinery tightly with the dispersion given, and the default fit at 1e-6.
+- **`estimateCommonDisp`** maximizes a conditional likelihood that is
+  flatter still: `optimize(tol = 1e-6)` on delta (about 0.08) resolves the
+  dispersion only to ~1e-5, and pseudo-counts differing by 1e-12 move the
+  optimum by ~1e-5. On R's own pseudo-counts Julia's optimum agrees to
+  6e-8; the full estimate is tested at 2e-5, and later steps start from R's
+  value.
 - **R's distribution functions:** `pnorm`, `dnorm` and `qnorm` are R's own
   algorithms and match bit for bit. `pf`, `pt` and `pchisq` call
   SpecialFunctions' incomplete beta and gamma (TOMS 708 and
@@ -168,7 +174,8 @@ porting.
   trended 4e-11, tagwise 4e-9 relative; `estimateGLMCommonDisp` 2e-9;
   `prior_df` 3e-7 (see "Testing": it is the optimum of a flat likelihood).
 - Deferred: `estimateDisp` without a design ("classic" mode, needs
-  `equalizeLibSizes` and the conditional likelihood) to Phase 5; its
+  `equalizeLibSizes` and the conditional likelihood) to Phase 5 (done
+  there); its
   `robust` option to Phase 4 (needs `fitFDistRobustly`; done there);
   `estimateGLMTrendedDisp` to Phase 6 (its bin methods jitter with
   `runif()` in `cutWithMinN`, and the power and spline methods need R's
@@ -205,11 +212,31 @@ porting.
   `glmQLFit` for `SummarizedExperiment`, the binomial QL functions
   (`binQLFit` and friends, `ql_bin.c`).
 
-### Phase 5: classic pipeline
-- [ ] `estimateCommonDisp` (qCML), `equalizeLibSizes`, `q2qnbinom`,
-      `splitIntoGroups`
-- [ ] `estimateTagwiseDisp`, `exactTest` (double-tail, deviance, small-p
-      variants; `exact_test_by_dev.c`), `binomTest`
+### Phase 5: classic pipeline (done)
+- [x] Pseudo-counts: `q2qnbinom`, `equalizeLibSizes`, `splitIntoGroups`;
+      conditional likelihoods (`condLogLikDerSize`, `condLogLikDerDelta`,
+      `commonCondLogLikDerDelta`, `weightedCondLogLikDerDelta`)
+- [x] `estimateCommonDisp` (qCML), `estimateTagwiseDisp` (grid with
+      moving-average, loess or no trend; per-gene `optimize`),
+      `maximizeQuadratic`, and `estimateDisp` without a design (classic mode)
+- [x] `exactTest` with the double-tail, deviance (`exact_test_by_dev.c`) and
+      small-p rejection regions and the beta approximation for large
+      counts; `binomTest` (with R's 2 x 2 `chisq.test` for large totals);
+      `DGEExact` with `topTags` and `decideTests`
+- [x] R maths in `src/rnmath.jl`, ported from R 4.6's nmath: `lgammafn`,
+      `gammafn`, `lgamma1p`, `stirlerr`, `bd0`, `dbinom_raw`, `dnbinom`
+      (both parametrizations), `pbinom`; `pgamma` and `qgamma` on the log
+      scale (SpecialFunctions plus checking and Newton refinement); `qnorm`
+      gained R's expansions for log probabilities below e^-729
+- [x] End-to-end: the User's Guide classic workflow (`filterByExpr`,
+      `normLibSizes`, `estimateDisp` without a design, `exactTest`,
+      `topTags`) gives R's table
+- Agreement with R: `lgamma` and the far-tail `qnorm` bit for bit,
+  `dnbinom` within 1 ulp; pseudo-counts 1e-12; classic `estimateDisp`
+  4e-10 (common) and 1e-9 (tagwise); `exactTest` p-values 1.5e-14 given
+  the same dispersions; the User's Guide table 5e-10. `estimateCommonDisp`
+  agrees to 5e-6: see "Testing". On 20,000 genes `exactTest` takes 0.9 s
+  (R: 1.1 s).
 
 ### Phase 6: extras, as needed
 - [ ] `diffSpliceDGE`, `spliceVariants`
@@ -246,6 +273,12 @@ porting.
 | Far log tails of `pf` | TOMS 708's log-scale path | continued fraction | ours is the more accurate (checked in BigFloat); differences up to 4e-11 |
 | Names of the logFC columns of a multi-contrast test | the contrast matrix's column names | the column names of a `DataFrame` contrast; numbered for a plain matrix | Julia matrices have no column names |
 | `glmTreat` with several coefficients | not checked (undefined results) | `ArgumentError` | it tests a single coefficient or contrast |
+| `exactTest(rejection_region = "smallp")` with unequal group sizes | every gene gets the smallest p-value (`min(pvals, 1)`) | each gene's own p-value (`pmin`) | edgeR's intent; tested against R with that line patched |
+| `decideTests` on an `exactTest` result | 0/1 only, and `lfc` makes everything 0 (it looks for `object$dispersion`, which a `DGEExact` lacks) | -1/0/1 with the `lfc` threshold, as for `glmLRT` | edgeR's intent; tested against R with `dispersion` set on the object |
+| `exactTest` when the second group has no libraries | not caught (it checks `n1` twice) | `ArgumentError` | |
+| `estimateDisp` with no replication or no residual df | scalar `NA` dispersions | `NaN` (common) and `NaN` vectors | keeps the field types |
+| Derivatives of the conditional likelihood (`der = 1, 2`) | R's `digamma`/`trigamma` | SpecialFunctions' | agree to ~1e-12; not used by the default methods |
+| `qgamma` (in `q2qnbinom`) | R's AS 91 with Newton steps | SpecialFunctions' inverse, checked, then Newton steps on the log scale | agreement about 1e-14 |
 
 ## Upstream issues found while porting
 
@@ -271,6 +304,19 @@ Worth reporting to the edgeR maintainers:
 - `dispCoxReidInterpolateTagwise`: the `Recall()` for genes passing
   `min.row.sum` does not pass `grid.range` on, so a non-default grid range
   applies only when no gene is filtered.
+- `exactTestBySmallP` ends with `min(pvals, 1)` instead of `pmin(pvals,
+  1)`, so `exactTest(..., rejection.region = "smallp")` with unequal group
+  sizes gives every gene (with counts) the same, smallest p-value
+  (reproduced on the simulated data with groups of 2 and 4: one p-value,
+  1.4e-8, for all 198 genes).
+- `.decideTestsDGE` takes the fold changes from `table$logFC` only when
+  `object$dispersion` is set; a `DGEExact` has none, so `decideTests` on an
+  `exactTest` result reads the missing `logOR` column and treats it as an
+  F-test: up and down genes both become 1 ("Sig"), and any `lfc > 0` makes
+  every gene 0 (on the simulated data: 24 "Sig" instead of 20 up and 4
+  down).
+- `exactTest`: the check for the second group repeats `if(n1==0)` (and its
+  message lacks a space), so a second group with no libraries is not caught.
 - limma `fitFDistUnequalDF1` (minor, error messages only): an NA covariate
   stops with "prior.weights contain NA values", and wrong-length
   `prior.weights` with "x and covariate are different lengths".

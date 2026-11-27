@@ -19,7 +19,7 @@ module EdgeR
 using CategoricalArrays: categorical, droplevels!, levelcode, levels
 using DataFrames: DataFrame, Not, hcat, names, nrow, select!
 using LinearAlgebra: BLAS, ColumnNorm, I, LAPACK, SymTridiagonal, diag, diagm, eigen, qr
-using SpecialFunctions: beta_inc, beta_inc_inv, gamma_inc, gamma_inc_inv, logbeta, loggamma, polygamma, trigamma
+using SpecialFunctions: beta_inc, beta_inc_inv, digamma, gamma_inc, gamma_inc_inv, logbeta, loggamma, polygamma, trigamma
 
 export DGEList, getOffset, getNormLibSizes
 export cpm, rpkm, addPriorCount, aveLogCPM
@@ -33,6 +33,9 @@ export adjustedProfileLik, maximizeInterpolant, WLEB, getPriorN, systematicSubse
 export locfitByCol, loessByCol, movingAverageByCol
 export squeezeVar, fitFDist, fitFDistUnequalDF1, fitFDistRobustly, contrastAsCoef, zscoreT
 export glmQLFit, glmQLFTest, glmTreat
+export DGEExact, exactTest, exactTestDoubleTail, exactTestByDeviance, exactTestBySmallP, exactTestBetaApprox, binomTest
+export estimateCommonDisp, estimateTagwiseDisp, equalizeLibSizes, q2qnbinom, splitIntoGroups, maximizeQuadratic
+export condLogLikDerSize, condLogLikDerDelta, commonCondLogLikDerDelta, weightedCondLogLikDerDelta
 
 """The edgeR release this port tracks and is tested against."""
 const EDGER_VERSION = v"5.0.0"
@@ -56,5 +59,7 @@ include("dispersion.jl")
 include("ql_weights.jl")
 include("glmQLFit.jl")
 include("glmTreat.jl")
+include("rnmath.jl")
+include("classic.jl")
 
 end # module EdgeR

@@ -44,4 +44,7 @@ using .RefTools
     @testset "robust estimators and R numerics" begin
         include("test_robust.jl")
     end
+    @testset "classic pipeline" begin
+        include("test_classic.jl")
+    end
 end
