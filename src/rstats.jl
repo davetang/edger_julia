@@ -886,3 +886,218 @@ function loessFit(y::AbstractVector{<:Real}, x::AbstractVector{<:Real}; weights=
     fitted[obs] = weightedLowess(xobs, yobs, wobs; span, iterations, npts=200)
     return fitted
 end
+
+# ---------------------------------------------------------------------------
+# R's optim(method = "Nelder-Mead") (nmmin in src/appl/optim.c) and cut()
+
+"""
+    nmmin(f, par; abstol=-Inf, reltol=sqrt(eps), alpha=1.0, beta=0.5, gamma=2.0, maxit=500)
+        -> (par, value, counts, convergence)
+
+R's Nelder-Mead minimizer (`optim(par, f)` with its defaults: no parameter
+or function scaling). Non-finite function values count as 1e35.
+"""
+function nmmin(f, par::AbstractVector{<:Real}; abstol::Real=-Inf, reltol::Real=sqrt(eps(Float64)),
+               alpha::Real=1.0, beta::Real=0.5, gamma::Real=2.0, maxit::Integer=500)
+    big = 1.0e+35
+    n = length(par)
+    Bvec = Float64.(collect(par))
+    if maxit <= 0
+        return (par=Bvec, value=Float64(f(Bvec)), counts=0, convergence=0)
+    end
+    n1 = n + 1
+    C = n + 2
+    P = zeros(n1, n + 2)                 # P[i][j] in C: rows 1..n parameters, row n1 values
+    fail = 0
+    fv = Float64(f(Bvec))
+    isfinite(fv) || throw(ArgumentError("function cannot be evaluated at initial parameters"))
+    funcount = 1
+    convtol = reltol * (abs(fv) + reltol)
+    P[n1, 1] = fv
+    for i in 1:n
+        P[i, 1] = Bvec[i]
+    end
+    L = 1
+    size = 0.0
+    step = 0.0
+    for i in 1:n
+        0.1 * abs(Bvec[i]) > step && (step = 0.1 * abs(Bvec[i]))
+    end
+    step == 0.0 && (step = 0.1)
+    for j in 2:n1
+        for i in 1:n
+            P[i, j] = Bvec[i]
+        end
+        trystep = step
+        while P[j-1, j] == Bvec[j-1]
+            P[j-1, j] = Bvec[j-1] + trystep
+            trystep *= 10
+        end
+        size += trystep
+    end
+    oldsize = size
+    calcvert = true
+    while true
+        if calcvert
+            for j in 1:n1
+                if j != L
+                    for i in 1:n
+                        Bvec[i] = P[i, j]
+                    end
+                    fv = Float64(f(Bvec))
+                    isfinite(fv) || (fv = big)
+                    funcount += 1
+                    P[n1, j] = fv
+                end
+            end
+            calcvert = false
+        end
+        VL = P[n1, L]
+        VH = VL
+        H = L
+        for j in 1:n1
+            if j != L
+                fv = P[n1, j]
+                if fv < VL
+                    L = j
+                    VL = fv
+                end
+                if fv > VH
+                    H = j
+                    VH = fv
+                end
+            end
+        end
+        (VH <= VL + convtol || VL <= abstol) && break
+        for i in 1:n
+            temp = -P[i, H]
+            for j in 1:n1
+                temp += P[i, j]
+            end
+            P[i, C] = temp / n
+        end
+        for i in 1:n
+            Bvec[i] = (1.0 + alpha) * P[i, C] - alpha * P[i, H]
+        end
+        fv = Float64(f(Bvec))
+        isfinite(fv) || (fv = big)
+        funcount += 1
+        VR = fv
+        if VR < VL
+            P[n1, C] = fv
+            for i in 1:n
+                fv = gamma * Bvec[i] + (1 - gamma) * P[i, C]
+                P[i, C] = Bvec[i]
+                Bvec[i] = fv
+            end
+            fv = Float64(f(Bvec))
+            isfinite(fv) || (fv = big)
+            funcount += 1
+            if fv < VR
+                for i in 1:n
+                    P[i, H] = Bvec[i]
+                end
+                P[n1, H] = fv
+            else
+                for i in 1:n
+                    P[i, H] = P[i, C]
+                end
+                P[n1, H] = VR
+            end
+        else
+            if VR < VH
+                for i in 1:n
+                    P[i, H] = Bvec[i]
+                end
+                P[n1, H] = VR
+            end
+            for i in 1:n
+                Bvec[i] = (1 - beta) * P[i, H] + beta * P[i, C]
+            end
+            fv = Float64(f(Bvec))
+            isfinite(fv) || (fv = big)
+            funcount += 1
+            if fv < P[n1, H]
+                for i in 1:n
+                    P[i, H] = Bvec[i]
+                end
+                P[n1, H] = fv
+            elseif VR >= VH
+                calcvert = true
+                size = 0.0
+                for j in 1:n1
+                    if j != L
+                        for i in 1:n
+                            P[i, j] = beta * (P[i, j] - P[i, L]) + P[i, L]
+                            size += abs(P[i, j] - P[i, L])
+                        end
+                    end
+                end
+                if size < oldsize
+                    oldsize = size
+                else
+                    fail = 10
+                    break
+                end
+            end
+        end
+        funcount <= maxit || break
+    end
+    funcount > maxit && (fail = 1)
+    return (par=P[1:n, L], value=P[n1, L], counts=funcount, convergence=fail)
+end
+
+# R's .bincode(x, breaks, right, include.lowest): interval codes, 0 for none
+function _bincode(x::AbstractVector{<:Real}, breaks::AbstractVector{Float64}; right::Bool=true,
+                  include_lowest::Bool=false)
+    nb1 = length(breaks) - 1
+    lft = !right
+    code = zeros(Int, length(x))
+    for k in eachindex(x)
+        xi = Float64(x[k])
+        isnan(xi) && continue
+        lo, hi = 0, nb1
+        if xi < breaks[lo+1] || breaks[hi+1] < xi || (xi == breaks[(lft ? hi : lo)+1] && !include_lowest)
+            continue
+        end
+        while hi - lo >= 2
+            nw = (hi + lo) ÷ 2
+            if xi > breaks[nw+1] || (lft && xi == breaks[nw+1])
+                lo = nw
+            else
+                hi = nw
+            end
+        end
+        code[k] = lo + 1
+    end
+    return code
+end
+
+"""
+    rcut(x, breaks)
+
+R's `cut(x, breaks, labels = FALSE)`: the interval codes of `x` (0 for
+values outside, where R gives NA), with `breaks` a number of equal-width
+intervals or the break points themselves (intervals closed on the right).
+"""
+function rcut(x::AbstractVector{<:Real}, breaks::Integer)
+    breaks < 2 && throw(ArgumentError("invalid number of intervals"))
+    nb = breaks + 1
+    rx = extrema(x)
+    dx = rx[2] - rx[1]
+    if dx == 0
+        dx = rx[1] != 0 ? abs(rx[1]) : 1.0
+        br = rseq(rx[1] - dx / 1000, rx[2] + dx / 1000, nb)
+    else
+        br = rseq(rx[1], rx[2], nb)
+        br[1] = rx[1] - dx / 1000
+        br[nb] = rx[2] + dx / 1000
+    end
+    return _bincode(x, br)
+end
+
+function rcut(x::AbstractVector{<:Real}, breaks::AbstractVector{<:Real})
+    br = sort(Float64.(breaks))
+    allunique(br) || throw(ArgumentError("'breaks' are not unique"))
+    return _bincode(x, br)
+end

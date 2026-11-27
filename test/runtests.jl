@@ -4,6 +4,7 @@ using EdgeR
 using CategoricalArrays: categorical, levels
 using DataFrames: DataFrame, Not, names, select
 using LinearAlgebra: diagm
+using Random
 using Logging
 using Test
 
@@ -46,5 +47,8 @@ using .RefTools
     end
     @testset "classic pipeline" begin
         include("test_classic.jl")
+    end
+    @testset "extras: utilities and older dispersion functions" begin
+        include("test_extras.jl")
     end
 end

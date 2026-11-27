@@ -6,10 +6,8 @@
 # Original authors: Yunshun Chen, Aaron Lun, Gordon Smyth, Davis McCarthy,
 # Lizhong Chen. estimateDisp.default last modified 19 Nov 2026.
 #
-# Not yet ported: estimateDisp's classic mode (no design; needs
-# equalizeLibSizes and the conditional likelihood, Phase 5),
-# estimateGLMTrendedDisp, and the Pearson and deviance methods of
-# estimateGLMCommonDisp.
+# estimateGLMTrendedDisp, dispPearson and dispDeviance are in trended.jl;
+# estimateDisp's classic mode uses classic.jl.
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -527,14 +525,18 @@ end
     estimateGLMCommonDisp(counts; design=nothing, offset=nothing, method="CoxReid", subset=10000,
                           AveLogCPM=nothing, verbose=false, weights=nothing)
 
-Common dispersion by Cox-Reid adjusted profile likelihood (see
-[`dispCoxReid`](@ref)). The design defaults to an intercept only. For a
-`DGEList`, returns a copy with `common_dispersion` and `AveLogCPM` set.
+Common dispersion by Cox-Reid adjusted profile likelihood (`method =
+"CoxReid"`, [`dispCoxReid`](@ref)), the Pearson statistic
+([`dispPearson`](@ref)) or the deviance ([`dispDeviance`](@ref)). Further
+keywords (such as `min_row_sum`) go to that function. The design defaults
+to an intercept only. For a `DGEList`, returns a copy with
+`common_dispersion` and `AveLogCPM` set.
 """
-function estimateGLMCommonDisp(y::DGEList; design=nothing, method="CoxReid", subset=10000, verbose::Bool=false)
+function estimateGLMCommonDisp(y::DGEList; design=nothing, method="CoxReid", subset=10000, verbose::Bool=false,
+                               kwargs...)
     alc = aveLogCPM(y; dispersion=0.05)
     disp = estimateGLMCommonDisp(y.counts; design, offset=getOffset(y), method, subset, AveLogCPM=alc,
-                                 verbose, weights=y.weights)
+                                 verbose, weights=y.weights, kwargs...)
     out = copy(y)
     out.common_dispersion = disp
     out.AveLogCPM = aveLogCPM(out; dispersion=disp)
@@ -542,17 +544,21 @@ function estimateGLMCommonDisp(y::DGEList; design=nothing, method="CoxReid", sub
 end
 
 function estimateGLMCommonDisp(y::AbstractMatrix{<:Real}; design=nothing, offset=nothing, method="CoxReid",
-                               subset=10000, AveLogCPM=nothing, verbose::Bool=false, weights=nothing)
+                               subset=10000, AveLogCPM=nothing, verbose::Bool=false, weights=nothing, kwargs...)
     X = design === nothing ? ones(size(y, 2), 1) : Matrix{Float64}(design)
     if size(X, 2) >= size(y, 2)
         @warn "No residual df: setting dispersion to NA"
         return NaN
     end
-    String(method) == "CoxReid" ||
-        throw(ArgumentError("method $(repr(String(method))) is not ported yet; use \"CoxReid\""))
+    method = String(method)
+    method in ("CoxReid", "Pearson", "deviance") ||
+        throw(ArgumentError("method must be \"CoxReid\", \"Pearson\" or \"deviance\""))
+    method != "CoxReid" && weights !== nothing && @warn "weights only supported by CoxReid method"
     offset === nothing && (offset = log.(colsums(y)))
     AveLogCPM === nothing && (AveLogCPM = aveLogCPM(y; offset, weights))
-    disp = dispCoxReid(y; design=X, offset, subset, AveLogCPM, weights)
+    disp = method == "CoxReid" ? dispCoxReid(y; design=X, offset, subset, AveLogCPM, weights, kwargs...) :
+           method == "Pearson" ? dispPearson(y; design=X, offset, subset, AveLogCPM, kwargs...) :
+           dispDeviance(y; design=X, offset, subset, AveLogCPM, kwargs...)
     verbose && println("Disp = ", round(disp; digits=5), " , BCV = ", round(sqrt(disp); digits=4))
     return disp
 end

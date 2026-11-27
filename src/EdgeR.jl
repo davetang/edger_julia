@@ -18,6 +18,7 @@ module EdgeR
 
 using CategoricalArrays: categorical, droplevels!, levelcode, levels
 using DataFrames: DataFrame, Not, hcat, names, nrow, select!
+import Random
 using LinearAlgebra: BLAS, ColumnNorm, I, LAPACK, SymTridiagonal, diag, diagm, eigen, qr
 using SpecialFunctions: beta_inc, beta_inc_inv, digamma, gamma_inc, gamma_inc_inv, logbeta, loggamma, polygamma, trigamma
 
@@ -36,6 +37,9 @@ export glmQLFit, glmQLFTest, glmTreat
 export DGEExact, exactTest, exactTestDoubleTail, exactTestByDeviance, exactTestBySmallP, exactTestBetaApprox, binomTest
 export estimateCommonDisp, estimateTagwiseDisp, equalizeLibSizes, q2qnbinom, splitIntoGroups, maximizeQuadratic
 export condLogLikDerSize, condLogLikDerDelta, commonCondLogLikDerDelta, weightedCondLogLikDerDelta
+export estimateGLMTrendedDisp, estimateGLMRobustDisp, dispBinTrend, dispCoxReidPowerTrend, dispCoxReidSplineTrend
+export dispPearson, dispDeviance, cutWithMinN
+export goodTuring, goodTuringProportions, sumTechReps, thinCounts
 
 """The edgeR release this port tracks and is tested against."""
 const EDGER_VERSION = v"5.0.0"
@@ -61,5 +65,7 @@ include("glmQLFit.jl")
 include("glmTreat.jl")
 include("rnmath.jl")
 include("classic.jl")
+include("trended.jl")
+include("utilities.jl")
 
 end # module EdgeR

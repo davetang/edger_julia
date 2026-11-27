@@ -239,9 +239,18 @@ porting.
   (R: 1.1 s).
 
 ### Phase 6: extras, as needed
+- [x] 6a: `goodTuring`, `goodTuringProportions`, `sumTechReps`,
+      `thinCounts` (own binomial/multinomial sampler: Julia's random
+      numbers, so tested on its properties); `estimateGLMTrendedDisp`
+      (`bin.spline`, `bin.loess`, `power`, `spline`; `cutWithMinN`,
+      `dispBinTrend`, `dispCoxReidPowerTrend`, `dispCoxReidSplineTrend`),
+      the Pearson and deviance methods of `estimateGLMCommonDisp`,
+      `estimateGLMRobustDisp` (Pearson and deviance residuals); R's
+      Nelder-Mead `optim` and `cut`. The bin methods jitter with `runif()`:
+      the tests replay R's draws (`jitter`). Agreement: Nelder-Mead trends
+      follow R's path exactly (5e-15), bin trends 2e-8, robust 4e-8.
 - [ ] `diffSpliceDGE`, `spliceVariants`
 - [ ] Gene-set tests: `camera`, `fry`, `roast`
-- [ ] `estimateGLMRobustDisp`, `goodTuring`, `sumTechReps`, `thinCounts`
 - [ ] Readers: Salmon, kallisto, featureCounts (package extensions)
 - [ ] Plots: `plotMDS`, `plotMD`, `plotBCV`, `plotQLDisp`, `plotSmear`
       (Makie extension)
@@ -279,6 +288,11 @@ porting.
 | `estimateDisp` with no replication or no residual df | scalar `NA` dispersions | `NaN` (common) and `NaN` vectors | keeps the field types |
 | Derivatives of the conditional likelihood (`der = 1, 2`) | R's `digamma`/`trigamma` | SpecialFunctions' | agree to ~1e-12; not used by the default methods |
 | `qgamma` (in `q2qnbinom`) | R's AS 91 with Newton steps | SpecialFunctions' inverse, checked, then Newton steps on the log scale | agreement about 1e-14 |
+| `cutWithMinN` (`estimateGLMTrendedDisp` bin methods) | jitters with R's `runif()` | jitters with Julia's RNG, or with uniforms passed as `jitter` | random either way; `jitter` reproduces R |
+| `thinCounts` | R's `rbinom`/`rmultinom` | the same distributions from Julia's RNG (`rng`) | |
+| `dispDeviance` / `dispPearson` with `AveLogCPM` given and genes below `min.row.sum` | `dispDeviance` does not drop the filtered genes from `AveLogCPM` | both drop them | only matters with `subset` at most half the genes (over 20,000 genes by default) |
+| `estimateGLMRobustDisp(residual.type = "anscombe")` | numerical integration (`integrate`) | not ported (`ArgumentError`) | |
+| `sumTechReps` on a matrix | the summed matrix, with IDs as column names | `(counts, ids)` | Julia matrices have no column names |
 
 ## Upstream issues found while porting
 
@@ -317,6 +331,13 @@ Worth reporting to the edgeR maintainers:
   down).
 - `exactTest`: the check for the second group repeats `if(n1==0)` (and its
   message lacks a space), so a second group with no libraries is not caught.
+- `dispDeviance`: `AveLogCPM`, when supplied (as `estimateGLMCommonDisp`
+  always does), is not subset with the genes removed by `min.row.sum`, so
+  `systematicSubset` would pick misaligned genes; and the end points are
+  checked at dispersions `interval^4` (0 and 256) while the root is sought
+  between `interval` (0 and 4).
+- `dispBinTrend`: when every gene is zero it calls `return()` with two
+  arguments, which is an error in R.
 - limma `fitFDistUnequalDF1` (minor, error messages only): an NA covariate
   stops with "prior.weights contain NA values", and wrong-length
   `prior.weights` with "x and covariate are different lengths".
