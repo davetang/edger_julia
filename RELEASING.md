@@ -1,48 +1,44 @@
 # Releasing EdgeR.jl
 
-Releases are registered in Julia's
-[General registry](https://github.com/JuliaRegistries/General), after which
-anyone can install the package with `] add EdgeR`.
+EdgeR.jl is not registered in Julia's General registry: it is installed
+from GitHub,
 
-## Once, before the first release
+```julia
+] add https://github.com/davetang/edger_julia           # the latest commit on main
+] add https://github.com/davetang/edger_julia#v0.1.0    # a release
+```
 
-1. **Rename the GitHub repository to `EdgeR.jl`** (Settings, Repository
-   name). The registry's automatic checks require the repository URL to
-   end in `/EdgeR.jl.git`. GitHub redirects the old URL; update the local
-   remote with
-   `git remote set-url origin git@github.com:davetang/EdgeR.jl.git`, and
-   the URLs in `README.md` and `vignettes/edgeR-users.md`.
-2. **Make the repository public** (Settings, Danger zone): the registry
-   downloads the code from it.
-3. **Install the [JuliaRegistrator](https://github.com/apps/julia-registrator)
-   GitHub app** on the repository.
-
-The name `EdgeR` meets the registry's naming rules (checked against the
-14,869 registered packages on 28 Nov 2026: no name within the edit
-distances the checks use), the licence is OSI-approved (GPL-2.0-or-later,
-`LICENSE`), and every dependency and `julia` has an upper-bounded
-`[compat]` entry.
+A release is a git tag on `main`.
 
 ## Each release
 
 1. Make sure CI passes on `main`.
 2. Set `version` in `Project.toml` (no `-DEV` suffix) and describe the
    release in `NEWS.md`. Versions follow semantic versioning: before 1.0,
-   a breaking change bumps the minor version (0.1.x to 0.2.0).
-3. On GitHub, comment on the commit to release (or on an issue):
+   a breaking change bumps the minor version (0.1.x to 0.2.0). Commit.
+3. Tag the commit and push the tag:
 
-   ```
-   @JuliaRegistrator register
-
-   Release notes:
-
-   <the NEWS.md entry>
+   ```sh
+   git tag -a v0.1.0 -m "EdgeR.jl v0.1.0"
+   git push origin v0.1.0
    ```
 
-4. Registrator opens a pull request in General. Its automatic checks run;
-   a new package also waits a few days before it is merged.
-5. After the merge, TagBot (`.github/workflows/TagBot.yml`) creates the git
-   tag (`v0.1.0`) and the GitHub release.
+4. Optionally, make a GitHub release from the tag with the `NEWS.md` entry
+   (`gh release create v0.1.0 --notes-file <file>`).
+5. Set `version` to the next one with `-DEV` (`0.1.1-DEV`), so that
+   development versions are never mistaken for the release.
 
 CompatHelper (`.github/workflows/CompatHelper.yml`) opens pull requests
 when dependencies release new major versions.
+
+## Registering later
+
+To make `] add EdgeR` work, register the package in General: rename the
+repository to `EdgeR.jl` (the registry's automatic checks require a URL
+ending in `/EdgeR.jl.git`; GitHub redirects the old one), make it public,
+install the [JuliaRegistrator](https://github.com/apps/julia-registrator)
+app and comment `@JuliaRegistrator register` on the release commit. The
+name `EdgeR` passes the registry's naming checks (checked 28 Nov 2026), the
+licence is OSI-approved and every dependency has an upper-bounded
+`[compat]` entry. [TagBot](https://github.com/JuliaRegistries/TagBot) then
+tags registered versions.

@@ -9,8 +9,8 @@ that edgeR release.
 This is an unofficial port. It is not affiliated with or endorsed by the edgeR
 authors.
 
-**Status:** early development; version 0.1.0 is ready to register
-([RELEASING.md](RELEASING.md)). Everything planned in
+**Status:** early development, version 0.1.0. It is installed from GitHub
+rather than Julia's package registry ([RELEASING.md](RELEASING.md)). Everything planned in
 [PLAN.md](PLAN.md) is done, and the standard workflows give the same
 results as edgeR (below).
 
@@ -27,6 +27,8 @@ Julia's package manager (press `]` at the `julia>` prompt):
 ```julia
 ] add https://github.com/davetang/edger_julia
 ```
+
+This installs the latest commit; add `#v0.1.0` to the URL for a release.
 
 Start Julia with `julia -t auto` to use all CPU cores.
 
@@ -141,7 +143,7 @@ first call in a session is quick.
 | `compare/` | run the standard workflows in R and Julia and compare the results |
 | `bench/` | benchmarks against edgeR |
 | `PLAN.md` | the plan, testing approach, deviations from edgeR and upstream issues |
-| `NEWS.md`, `RELEASING.md` | release notes, and how to release |
+| `NEWS.md`, `RELEASING.md` | release notes, and how to make a release |
 
 ## Development
 

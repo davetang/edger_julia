@@ -62,7 +62,8 @@ pkg> add https://github.com/davetang/edger_julia
 pkg> add DataFrames DelimitedFiles
 ```
 
-(In a script: `using Pkg; Pkg.add(url="https://github.com/davetang/edger_julia")`.)
+(In a script: `using Pkg; Pkg.add(url="https://github.com/davetang/edger_julia")`. Add
+`#v0.1.0` to the URL to install a release rather than the latest commit.)
 Every package is installed once; in each session load what you use, as
 with `library()`:
 

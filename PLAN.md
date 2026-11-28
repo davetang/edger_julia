@@ -369,11 +369,12 @@ porting.
 - [x] `compare/`: one command (`compare/run.sh counts.tsv samples.tsv`)
       runs the standard workflows in R and Julia and reports the agreement
       ([compare/README.md](compare/README.md)).
-- [x] Release preparation: version 0.1.0, `NEWS.md`, `RELEASING.md` (the
-      registration steps, which need the repository renamed to `EdgeR.jl`
-      and made public), TagBot and CompatHelper workflows. The name passes
-      the registry's edit-distance checks.
-- [ ] Register v0.1.0 (from GitHub, see RELEASING.md)
+- [x] Release preparation: version 0.1.0, `NEWS.md`, `RELEASING.md`, a
+      CompatHelper workflow. Decision (28 Nov 2026): not registered in
+      General; installed from the GitHub URL, and a release is a git tag
+      (`] add <url>#v0.1.0`). RELEASING.md keeps the registration steps
+      for later (they need the repository renamed to `EdgeR.jl`; the name
+      passes the registry's edit-distance checks).
 - [ ] A documentation site (Documenter.jl) from the docstrings and the
       vignette
 
