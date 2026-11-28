@@ -1,0 +1,5 @@
+# kind=table types=character,double,double,double,double nrow=3
+rownames	NGenes	Up	Down	Mixed
+upB	20	0.83999999999999997	0.17000000000000001	0.79000000000000004
+downC	20	1	0.01	0.01
+random	30	0.16	0.84999999999999998	0.52000000000000002

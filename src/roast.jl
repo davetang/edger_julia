@@ -355,3 +355,252 @@ for f in (:roast, :mroast)
         end
     end
 end
+
+# ---------------------------------------------------------------------------
+# romer, propTrueNull, tmixture.vector (limma R/geneset-romer.R,
+# R/propTrueNull.R, R/ebayes.R)
+
+"""
+    propTrueNull(p; method="lfdr", nbins=20)
+
+limma's `propTrueNull`: an estimate of the proportion of true null
+hypotheses among p-values `p`, by the average local FDR (`"lfdr"`), the mean
+p-value (`"mean"`) or a histogram (`"hist"`, with `nbins` bins).
+"""
+function propTrueNull(p::AbstractVector{<:Real}; method="lfdr", nbins::Integer=20)
+    method = String(method)
+    n = length(p)
+    if method == "lfdr"
+        ps = sort(Float64.(p); rev=true)
+        i = n:-1:1
+        q = min.(n ./ i .* ps, 1.0)
+        return rsum(i .* q) / n / (n + 1) * 2
+    elseif method == "mean"
+        ps = sort(Float64.(p))
+        q = min.(ps, ((1:n) .- 0.5) ./ n)
+        return 2 * rmean(q)
+    elseif method == "hist"
+        counts = zeros(Int, nbins)
+        for v in p
+            # cut(p, c(-0.1, (1:nbins)/nbins)): right-closed bins
+            k = v <= -0.1 || v > 1 ? 0 : max(searchsortedfirst((1:nbins) ./ nbins, v), 1)
+            k > 0 && (counts[k] += 1)
+        end
+        tail_means = reverse(cumsum(reverse(counts)) ./ (1:nbins))
+        index = findfirst(tail_means .>= counts)
+        return tail_means[index] / tail_means[1]
+    else
+        throw(ArgumentError("method must be \"lfdr\", \"mean\" or \"hist\" (\"convest\" is not ported)"))
+    end
+end
+
+# The upper-tail t quantile, for tail probabilities up to 1/2: t^2 is F(1, df)
+_qt_upper(p, df) = isinf(df) ? rqnorm(p; lower_tail=false) : sqrt(rqf(2p, 1, df; lower_tail=false))
+_qt_upper_log(logp, df) = isinf(df) ? rqnorm(logp; lower_tail=false, log_p=true) :
+                          sqrt(rqf(log(2) + logp, 1, df; lower_tail=false, log_p=true))
+
+# limma's tmixture.vector: the prior variance of the coefficients of DE genes
+function _tmixture_vector(tstat, stdev_unscaled, df, proportion, v0_lim=nothing)
+    ok = .!isnan.(tstat)
+    tstat, stdev_unscaled, df = tstat[ok], stdev_unscaled[ok], df[ok]
+    ngenes = length(tstat)
+    ntarget = ceil(Int, proportion / 2 * ngenes)
+    ntarget < 1 && return NaN
+    p = max(ntarget / ngenes, proportion)
+    tstat = abs.(tstat)
+    MaxDF = maximum(df)
+    i = df .< MaxDF
+    if any(i)
+        tailp = rpt.(tstat[i], df[i]; lower_tail=false, log_p=true)
+        tstat[i] = _qt_upper_log.(tailp, MaxDF)
+    end
+    o = r_order(tstat; decreasing=true)[1:ntarget]
+    tstat = tstat[o]
+    v1 = stdev_unscaled[o] .^ 2
+    r = 1:ntarget
+    p0 = 2 .* rpt.(tstat, MaxDF; lower_tail=false)
+    ptarget = (((r .- 0.5) ./ ngenes) .- (1 - p) .* p0) ./ p
+    v0 = zeros(ntarget)
+    pos = ptarget .> p0
+    if any(pos)
+        qtarget = _qt_upper.(ptarget[pos] ./ 2, MaxDF)
+        v0[pos] = v1[pos] .* ((tstat[pos] ./ qtarget) .^ 2 .- 1)
+    end
+    v0_lim === nothing || (v0 = min.(max.(v0, v0_lim[1]), v0_lim[2]))
+    return rmean(v0)
+end
+
+# limma's .meanHalf: means of the lower n and of the upper part
+function _mean_half(x, n)
+    l = length(x)
+    a = sort(x)
+    return (rmean(a[1:n]), l % 2 == 0 ? rmean(a[n+1:l]) : rmean(a[n:l]))
+end
+
+"""
+    romer(y::AbstractMatrix; index, design, contrast=nothing, ID, array_weights=nothing,
+          set_statistic="mean", nrot=9999, shrink_resid=true, normals=nothing, rng=Random.default_rng())
+    romer(y::DGEList; index, design=nothing, contrast=nothing, ...)
+    romer(fit::DGEGLM; index, ...)
+
+Rotation gene set enrichment by mean ranks (limma's `romer`, with edgeR's
+methods for count data, which work on z-scores, [`zscoreDGE`](@ref)): for
+each set, is it enriched in up-regulated genes (`Up`), down-regulated
+genes (`Down`) or both (`Mixed`), relative to the other genes? The ranks of
+the moderated t-statistics are compared with `nrot` random rotations; with
+`shrink_resid`, the residuals of DE genes are shrunk first. `set_statistic`
+is `"mean"`, `"floormean"` or `"mean50"`. Sets are given as for
+[`camera`](@ref). Returns a DataFrame with `rownames` (set names),
+`NGenes`, `Up`, `Down` and `Mixed` p-values; see [`topRomer`](@ref).
+
+As for [`roast`](@ref), the rotations use `rng`, or the standard normal
+deviates in `normals`.
+"""
+function romer(y::AbstractMatrix{<:Real}; index, design, contrast=nothing, ID=string.(1:size(y, 1)),
+               array_weights=nothing, set_statistic="mean", nrot::Integer=9999, shrink_resid::Bool=true,
+               normals=nothing, rng=Random.default_rng())
+    Y0 = Matrix{Float64}(y)
+    ngenes, n = size(Y0)
+    single = !_is_set_list(index)
+    setnames, sets = _gene_sets(index, ID)
+    if single
+        setnames = ["set"]
+    elseif index isa AbstractVector && !(index isa AbstractVector{<:Pair})
+        setnames = string.(1:length(sets))                 # R's unnamed list
+    end
+    nsets = length(sets)
+    nsets == 0 && throw(ArgumentError("index is empty"))
+    SetSizes = length.(sets)
+    X, cn = _design(design)
+    size(X, 1) == n || throw(DimensionMismatch("row dimension of design matrix must match column dimension of data"))
+    ne = nonEstimable(X)
+    ne === nothing || @info "Coefficients not estimable: " * join(ne, " ")
+    p = size(X, 2)
+    p < 2 && throw(ArgumentError("design needs at least two columns"))
+    p0 = p - 1
+    d = n - p
+    contrast === nothing && (contrast = p)
+    contrast isa AbstractString && (contrast = findfirst(==(contrast), cn))
+    if contrast isa Real
+        c = round(Int, contrast)
+        c < p && (X = X[:, [setdiff(1:p, c); c]])
+    else
+        X = contrastAsCoef(X, contrast; first=false).design
+    end
+    if array_weights !== nothing
+        any(<=(0), array_weights) && throw(ArgumentError("array_weights must be positive"))
+        length(array_weights) == n || throw(DimensionMismatch("Length of array_weights doesn't match number of array"))
+        sw = sqrt.(Float64.(collect(array_weights)))
+        X = X .* sw
+        Y0 = Y0 .* sw'
+    end
+
+    q = rqr(X)
+    signc = sign(q.qr[p, p])
+    effects = qr_qty(q, Matrix(Y0'))                         # n x genes
+    s2 = [rmean(view(effects, p+1:n, g) .^ 2) for g in 1:ngenes]
+    sv = squeezeVar(s2, d)
+    d0 = sv.df_prior
+    s02 = sv.var_prior
+    sd_post = sqrt.(sv.var_post)
+    Yr = effects[p0+1:n, :]                                  # d + 1 rows
+    YY = [rsum(view(Yr, :, g) .^ 2) for g in 1:ngenes]
+    B = Yr[1, :]
+    modt = signc .* B ./ sd_post
+
+    if shrink_resid
+        pval = 2 .* rpt.(abs.(modt), d0 + d; lower_tail=false)
+        proportion = 1 - propTrueNull(pval)
+        stdev_unscaled = fill(1 / abs(q.qr[q.rank, q.rank]), ngenes)
+        var_unscaled = stdev_unscaled .^ 2
+        df_total = fill(Float64(d), ngenes) .+ d0
+        var_prior_lim = [0.1, 4] .^ 2 ./ s02
+        var_prior = _tmixture_vector(modt, stdev_unscaled, df_total, proportion, var_prior_lim)
+        if isnan(var_prior)
+            var_prior = 1 / s02
+            @warn "Estimation of var.prior failed - set to default value"
+        end
+        r = (var_unscaled .+ var_prior) ./ var_unscaled
+        kernel = d0 > 1e6 ? modt .^ 2 .* (1 .- 1 ./ r) ./ 2 :
+                 (1 .+ df_total) ./ 2 .* log.((modt .^ 2 .+ df_total) ./ (modt .^ 2 ./ r .+ df_total))
+        lods = log(proportion / (1 - proportion)) .- log.(r) ./ 2 .+ kernel
+        ProbDE = exp.(lods) ./ (1 .+ exp.(lods))
+        Yr[1, :] .= Yr[1, :] .* sqrt.(var_unscaled ./ (var_unscaled .+ var_prior .* ProbDE))
+    end
+
+    set_statistic = String(set_statistic)
+    set_statistic in ("mean", "floormean", "mean50") ||
+        throw(ArgumentError("set_statistic must be \"mean\", \"floormean\" or \"mean50\""))
+    draw = _normal_source(normals, rng)
+    function rotated_t()
+        R = draw(d + 1)
+        R ./= sqrt(rsum(R .^ 2))
+        Br = vec(R' * Yr)
+        s2r = (YY .- Br .^ 2) ./ d
+        sdr = isfinite(d0) ? sqrt.((d0 .* s02 .+ d .* s2r) ./ (d0 + d)) : fill(sqrt(s02), ngenes)
+        return signc .* Br ./ sdr
+    end
+    pv = zeros(nsets, 3)
+    if set_statistic in ("mean", "floormean")
+        function ranks(t)
+            set_statistic == "mean" || return hcat(rank_average(max.(t, 0.0)), rank_average(max.(-t, 0.0)),
+                                                   rank_average(max.(abs.(t), 1.0)))
+            r1 = rank_average(t)
+            return hcat(r1, ngenes .- r1 .+ 1, rank_average(abs.(t)))
+        end
+        setmeans(R) = [sum(R[sets[s], k]) / SetSizes[s] for s in 1:nsets, k in 1:3]
+        obs = setmeans(ranks(modt))
+        for _ in 1:nrot
+            pv .+= setmeans(ranks(rotated_t())) .>= obs
+        end
+    else
+        m = floor.(Int, (SetSizes .+ 1) ./ 2)
+        sr, sar = rank_average(modt), rank_average(abs.(modt))
+        up = [_mean_half(sr[sets[s]], m[s])[2] for s in 1:nsets]
+        down = [_mean_half(sr[sets[s]], m[s])[1] for s in 1:nsets]
+        mixed = [_mean_half(sar[sets[s]], m[s])[2] for s in 1:nsets]
+        for _ in 1:nrot
+            t = rotated_t()
+            sr2, sar2 = rank_average(t), rank_average(abs.(t))
+            for s in 1:nsets
+                mh = _mean_half(sr2[sets[s]], m[s])
+                mh[2] >= up[s] && (pv[s, 1] += 1)
+                mh[1] <= down[s] && (pv[s, 2] += 1)
+                _mean_half(sar2[sets[s]], m[s])[2] >= mixed[s] && (pv[s, 3] += 1)
+            end
+        end
+    end
+    pv = (pv .+ 1) ./ (nrot + 1)
+    return DataFrame(rownames=setnames, NGenes=SetSizes, Up=pv[:, 1], Down=pv[:, 2], Mixed=pv[:, 3])
+end
+
+function romer(y::DGEList; index, design=nothing, contrast=nothing, kwargs...)
+    D, cn = _dgelist_design(y, design)
+    c = _coef_index(contrast, D, cn)
+    z = zscoreDGE(y; design=D, contrast=c)
+    return romer(z; index, design=D, contrast=c, ID=y.rownames, kwargs...)
+end
+
+function romer(fit::DGEGLM; index, design=nothing, contrast=nothing, kwargs...)
+    D, cn = design === nothing ? (fit.design, fit.coef_names) : _design(design)
+    c = _coef_index(contrast, D, cn)
+    z = zscoreDGE(fit; design=D, contrast=c)
+    return romer(z; index, design=D, contrast=c, ID=fit.rownames, kwargs...)
+end
+
+"""
+    topRomer(x; n=10, alternative="up")
+
+limma's `topRomer`: the top `n` gene sets of a [`romer`](@ref) result for
+`alternative` `"up"`, `"down"` or `"mixed"`.
+"""
+function topRomer(x::DataFrame; n::Integer=10, alternative="up")
+    n = min(n, nrow(x))
+    alternative = lowercase(String(alternative))
+    alternative in ("up", "down", "mixed") || throw(ArgumentError("alternative must be \"up\", \"down\" or \"mixed\""))
+    by = alternative == "up" ? (i -> (x.Up[i], x.Mixed[i], -x.NGenes[i])) :
+         alternative == "down" ? (i -> (x.Down[i], x.Mixed[i], -x.NGenes[i])) :
+         (i -> (x.Mixed[i], min(x.Up[i], x.Down[i]), -x.NGenes[i]))
+    o = sort(collect(1:nrow(x)); alg=MergeSort, by)
+    return x[o[1:n], :]
+end

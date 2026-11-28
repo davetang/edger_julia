@@ -294,7 +294,7 @@ porting.
       inter-gene correlation, ranks, array weights; `fry.default` with all
       four `standardize` options), `rankSumTestWithCorrelation`. Agreement:
       z-scores 2e-12, p-values 3e-14. `roast` and `mroast` followed after
-      v0.1 (below); `romer` is not ported.
+      v0.1 (below), and so did `romer`.
 - [x] 6d: readers without new dependencies. `readDGE` (one count file per
       library, htseq-count style or with a header) with limma's
       `removeExt`, and `featureCounts2DGEList` reading featureCounts' text
@@ -393,8 +393,14 @@ porting.
       robust priors and limma's chunked rotations. The rotations use
       Julia's random numbers, or `normals`, standard normal deviates to
       use instead: given the `rnorm()` draws R used, the p-values are
-      exactly R's (tested on 8 cases). `romer` is not ported (it also needs
-      limma's `propTrueNull` and `tmixture.vector`).
+      exactly R's (tested on 8 cases).
+- [x] `romer` and `topRomer` (limma, with edgeR's count methods): mean-rank
+      rotation tests with the `mean`, `floormean` and `mean50` statistics,
+      residual shrinkage and array weights, and limma's `propTrueNull`
+      (`lfdr`, `mean`, `hist`; not `convest`) and `tmixture.vector`. With
+      R's normal deviates the p-values are R's exactly on matrices; from
+      counts, z-scores within 1e-12 can move one rotation of a tied mean
+      rank.
 
 ### Still open, small
 - `DGEList` from a data frame with annotation columns; `y$design` as the

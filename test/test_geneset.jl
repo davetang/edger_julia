@@ -95,4 +95,35 @@ let case = "geneset"
         @test roast(z; index=sets[1:2], design=X, contrast=2, nrot=9, ID=gn) isa DataFrame
         @test_throws ArgumentError roast(z; index=1:20, design=X, nrot=99, normals=zeros(10))
     end
+
+    @testset "romer and propTrueNull" begin
+        nr(name) = r("$(name)_normals")
+        rt = (rtol=1e-15, atol=0.0)          # counts of rotations: exact
+        # From counts, the z-scores agree with R's to ~1e-12 rather than
+        # exactly, and mean ranks can tie the observed value exactly, so one
+        # rotation may count differently: allow one in nrot + 1
+        one(nrot) = (rtol=0.0, atol=1.01 / (nrot + 1))
+        @test check_table(quiet(() -> romer(y; index=sets[1:3], design, contrast=[-1, 1, 0], nrot=199,
+                                            normals=nr("romer"))), r("romer"); one(199)...)
+        fitl = glmQLFit(y; design, legacy=true)
+        @test check_table(quiet(() -> romer(fitl; index=sets[1:3], contrast=[-1, 0, 1], nrot=99,
+                                            normals=nr("romer_glm"))), r("romer_glm"); one(99)...)
+        z = r("zmat")
+        X = Matrix(design)
+        @test check_table(romer(z; index=sets[1:3], design=X, contrast=2, set_statistic="floormean", nrot=199,
+                                ID=gn, normals=nr("romer_floor")), r("romer_floor"); rt...)
+        @test check_table(romer(z; index=sets[1:3], design=X, contrast=[-1, 1, 0], set_statistic="mean50", nrot=199,
+                                ID=gn, normals=nr("romer_mean50")), r("romer_mean50"); rt...)
+        @test check_table(romer(z; index=sets[1:3], design=X, contrast=3, shrink_resid=false, array_weights=r("aw"),
+                                nrot=99, ID=gn, normals=nr("romer_noshrink")), r("romer_noshrink"); rt...)
+        @test check_table(romer(z; index=1:20, design=X, contrast=2, nrot=99, normals=nr("romer_one")), r("romer_one"); rt...)
+        rr = romer(z; index=sets[1:3], design=X, contrast=2, nrot=99, ID=gn, normals=nr("romer_top"))
+        @test check_table(topRomer(rr; n=2, alternative="down"), r("romer_top_down"); rt...)
+        @test check_table(topRomer(rr; alternative="mixed"), r("romer_top_mixed"); rt...)
+        pz = 2 .* EdgeR.rpnorm.(-abs.(z[:, 4]))
+        for m in ("lfdr", "mean", "hist")
+            @test propTrueNull(pz; method=m) ≈ only(r("ptn_$m")) rtol = 1e-14
+        end
+        @test_throws ArgumentError propTrueNull(pz; method="convest")
+    end
 end

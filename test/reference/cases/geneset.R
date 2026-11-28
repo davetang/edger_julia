@@ -99,3 +99,28 @@ put_tab("mroast_trend", rotated("mroast_trend", 37, 3 * 199 * neff,
 		sort = "mixed", midp = FALSE)))
 put_tab("mroast_robust", rotated("mroast_robust", 38, 3 * 99 * neff,
 	function() mroast(z, sets[1:3], design, contrast = 3, robust = TRUE, nrot = 99, sort = "none")))
+
+# --- romer (rnorm(df.residual + 1) per rotation) and propTrueNull
+put_romer <- function(name, r) {
+	r <- data.frame(rownames = rownames(r), r, stringsAsFactors = FALSE)
+	rownames(r) <- NULL
+	write_ref(name, r)
+}
+nrom <- ncol(d$counts) - ncol(design) + 1
+put_romer("romer", rotated("romer", 41, 199 * nrom,
+	function() romer(y, sets[1:3], design, contrast = c(-1, 1, 0), nrot = 199)))
+put_romer("romer_glm", rotated("romer_glm", 42, 99 * nrom,
+	function() romer(fitl, sets[1:3], contrast = c(-1, 0, 1), nrot = 99)))
+put_romer("romer_floor", rotated("romer_floor", 43, 199 * nrom,
+	function() romer(z, sets[1:3], design, contrast = 2, set.statistic = "floormean", nrot = 199)))
+put_romer("romer_mean50", rotated("romer_mean50", 44, 199 * nrom,
+	function() romer(z, sets[1:3], design, contrast = c(-1, 1, 0), set.statistic = "mean50", nrot = 199)))
+put_romer("romer_noshrink", rotated("romer_noshrink", 45, 99 * nrom,
+	function() romer(z, sets[1:3], design, contrast = 3, shrink.resid = FALSE, array.weights = w, nrot = 99)))
+put_romer("romer_one", rotated("romer_one", 46, 99 * nrom,
+	function() romer(z, 1:20, design, contrast = 2, nrot = 99)))
+rr <- rotated("romer_top", 47, 99 * nrom, function() romer(z, sets[1:3], design, contrast = 2, nrot = 99))
+put_romer("romer_top_down", topRomer(rr, n = 2, alternative = "down"))
+put_romer("romer_top_mixed", topRomer(rr, alternative = "mixed"))
+pz <- 2 * pnorm(-abs(z[, 4]))
+for(m in c("lfdr", "mean", "hist")) write_ref(paste0("ptn_", m), propTrueNull(pz, method = m))

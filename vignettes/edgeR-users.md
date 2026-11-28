@@ -634,7 +634,7 @@ same: the same DE genes in every workflow, p-values within 3e-8.
 | `decideTests(res)` | `decideTests(res)` |
 | `diffSpliceDGE(fit, geneid = "GeneID")`, `diffSplice(...)` | the same, with `;` |
 | `camera(y, index, design)`, `fry(y, index, design)` | `camera(y, index; design)`, `fry(y; index, design)` |
-| `roast(y, index, design)`, `mroast(y, index, design)` | `roast(y; index, design)`, `mroast(y; index, design)` (random rotations from Julia's RNG) |
+| `roast(y, index, design)`, `mroast(...)`, `romer(...)` | `roast(y; index, design)`, `mroast(...)`, `romer(...)` (random rotations from Julia's RNG) |
 | `goodTuring`, `sumTechReps`, `thinCounts`, `zscoreNBinom` | the same |
 | `plotMDS(y)`, `plotMD(qlf)`, `plotBCV(y)`, `plotQLDisp(fit)`, `plotSmear(et)` | the same names; they return what would be drawn |
 | `y$common.dispersion`, `fit$df.prior` | `y.common_dispersion`, `fit.df_prior` |
@@ -659,7 +659,7 @@ Different by design (all listed, with reasons, in
 - Missing numbers are `NaN`.
 - Plot functions return values instead of drawing.
 
-Not ported yet: `romer`, `goana` and `kegga`, the kallisto and oarfish readers,
+Not ported yet: `goana` and `kegga`, the kallisto and oarfish readers,
 the binomial QL functions (`binQLFit` and friends), and
 SummarizedExperiment and Seurat conversion.
 
