@@ -320,9 +320,15 @@ porting.
       output that the R script writes (edgeR's readr is replaced there by
       a stand-in `read_tsv`; readr's compiled dependencies are not in the
       reference environment): 1e-12.
+- [x] Drawing the plots: a Makie package extension (`ext/EdgeRMakieExt.jl`,
+      loaded with any Makie backend) adds `plotMDS!`, `plotMD!`, `plotBCV!`,
+      `plotQLDisp!`, `plotSmear!`, `plotSpliceDGE!` and `plotSplice!`, which
+      draw the values of the core functions into a Makie axis or figure
+      position as edgeR draws them. Tested in their own environment
+      (`test/makie/`, a separate CI job), since Makie is large: each
+      drawing holds the core function's values.
 - [ ] Later, only if wanted: kallisto and oarfish readers (HDF5 and
-      Parquet: package extensions), the gene-level `catch*Gene` readers,
-      drawing the plots (Makie extension)
+      Parquet: package extensions), the gene-level `catch*Gene` readers
 - [ ] Out of scope unless needed: `processAmplicons`, Seurat and
       SummarizedExperiment interop
 
@@ -460,7 +466,7 @@ porting.
 | `readDGE` with a data frame of targets and no `labels` | library names are the data frame's row names (usually `1`, `2`, ...) | the file names without their common extension, as for a vector of files | Julia data frames have no row names |
 | `featureCounts2DGEList` | converts Rsubread's `featureCounts()` list, including junction counts | reads featureCounts' text output and summary file; no junction counts | no Rsubread in Julia; the conversion after parsing follows edgeR |
 | Exon order in `featureCounts2DGEList` (`-f` counts) | gene IDs and chromosomes sorted in the R session's locale | by code point | as for `group` levels; the same in the C locale the references use |
-| Plot functions (`plotMDS`, `plotMD`, `plotBCV`, `plotQLDisp`, `plotSmear`, `plotSpliceDGE`, `plotSplice`) | draw the plot (`plotMDS` returns an `MDS` when `plot = FALSE`) | return what would be drawn, as named tuples (an `MDS` for `plotMDS`) | drawing needs a plotting package; a Makie extension can draw these |
+| Plot functions (`plotMDS`, `plotMD`, `plotBCV`, `plotQLDisp`, `plotSmear`, `plotSpliceDGE`, `plotSplice`) | draw the plot (`plotMDS` returns an `MDS` when `plot = FALSE`) | return what would be drawn, as named tuples (an `MDS` for `plotMDS`); the same names with `!` draw it with Makie, into an axis or figure position given first | drawing needs a plotting package, loaded only by users who want it |
 | Design formulas | formula objects, `model.matrix()` | `model_matrix("~ a + b", data)`, the formula as a string | Julia has no R formulas; StatsModels.jl's `@formula` codes and names columns differently from R |
 | `model_matrix` factor levels for strings | sorted in the session's locale | sorted by code point | as for `group` levels; give a categorical vector to set the order |
 | TMM (`normLibSizes`) with `offset.prior` and all-zero genes | the genes are removed from the counts but not from the library-size matrix, so rows are misaligned | removed from both | edgeR's intent; with no all-zero genes the results are the same |

@@ -22,9 +22,10 @@ standard differential expression workflows.
   `glmFit`, `glmLRT`, `exactTest`, `binomTest`, `topTags`, `decideTests`.
 - Splicing (`diffSpliceDGE`, `diffSplice`, `topSpliceDGE`, `topSplice`),
   gene set tests (`camera`, `fry`, `roast`, `mroast`, `romer`), over-representation (`kegga`, `goana`, with the trend correction for gene length or abundance), utilities (`goodTuring`, `sumTechReps`,
-  `thinCounts`, `q2qnbinom`, `equalizeLibSizes`), and the values behind the
-  plots (`plotMDS`, `plotMD`, `plotBCV`, `plotQLDisp`, `plotSmear`,
-  `plotSpliceDGE`, `plotSplice`).
+  `thinCounts`, `q2qnbinom`, `equalizeLibSizes`), and the plots (`plotMDS`,
+  `plotMD`, `plotBCV`, `plotQLDisp`, `plotSmear`, `plotSpliceDGE`,
+  `plotSplice` return their values; with a Makie backend, `plotMDS!` and
+  the other `!` versions draw them).
 - Gene-wise computations run on Julia's threads; results do not depend on
   the number of threads.
 - Every function is tested against edgeR 5.0.0's output. On simulated data

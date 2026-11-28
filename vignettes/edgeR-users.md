@@ -264,9 +264,10 @@ functions use `~group`, as edgeR does.
 
 ## 7. Exploring the samples
 
-edgeR's plotting functions draw with R graphics. EdgeR.jl's functions of
-the same names compute what would be drawn and return it, for whatever
-plotting package you use. `plotMDS` returns the coordinates:
+edgeR's plotting functions draw with R graphics. In EdgeR.jl the
+functions of the same names compute what would be drawn and return it;
+the same names with `!` draw it, with [Makie](https://docs.makie.org).
+`plotMDS` returns the coordinates:
 
 ```r
 plotMDS(y)
@@ -302,19 +303,29 @@ round.(100 .* mds.var_explained[1:2])     # % variance on the two axes
  21.0
 ```
 
-The treated libraries separate from the controls on the first axis. To
-draw it, for example with [Makie](https://docs.makie.org) (`] add
-CairoMakie`):
+The treated libraries separate from the controls on the first axis.
+
+To draw the plots, install a Makie backend once (`] add CairoMakie`, or
+GLMakie for interactive windows) and load it: `plotMDS!`, `plotMD!`,
+`plotBCV!`, `plotQLDisp!`, `plotSmear!`, `plotSpliceDGE!` and
+`plotSplice!` then draw into a figure, as edgeR draws them. Each takes a
+figure position (or a Makie `Axis`) and the same arguments as the function
+without `!`:
 
 ```julia norun
 using CairoMakie
-scatter(mds.x, mds.y; axis=(xlabel="Leading logFC dim 1", ylabel="Leading logFC dim 2"))
-text!(mds.x, mds.y; text=mds.labels)
+fig = Figure(size=(1000, 760))
+plotMDS!(fig[1, 1], y)
+plotMD!(fig[1, 2], qlf)              # after section 9
+plotBCV!(fig[2, 1], y)               # after section 8
+plotQLDisp!(fig[2, 2], fit)
+save("plots.png", fig)               # or display(fig)
 ```
 
-`plotMD`, `plotBCV`, `plotQLDisp`, `plotSmear` and `plotSpliceDGE` work the
-same way. An MDS axis can come out mirrored relative to R's: the signs of
-eigenvectors are arbitrary.
+![MDS, mean-difference, BCV and QL dispersion plots](figures/plots.png)
+
+(`vignettes/figures.jl` makes this figure.) An MDS axis can come out
+mirrored relative to R's: the signs of eigenvectors are arbitrary.
 
 ## 8. Dispersions
 
@@ -638,7 +649,7 @@ same: the same DE genes in every workflow, p-values within 3e-8.
 | `kegga(qlf, species = "Hs")`, `topKEGG(k)` | `kegga(qlf; species="Hs")` (downloads from KEGG) or `kegga(qlf; gene_pathway, pathway_names)`, `topKEGG(k)` |
 | `goana(qlf, species = "Hs")`, `topGO(g)` | `goana(qlf; gene_go, go_terms)` (the GO annotation as a table), `topGO(g)` |
 | `goodTuring`, `sumTechReps`, `thinCounts`, `zscoreNBinom` | the same |
-| `plotMDS(y)`, `plotMD(qlf)`, `plotBCV(y)`, `plotQLDisp(fit)`, `plotSmear(et)` | the same names; they return what would be drawn |
+| `plotMDS(y)`, `plotMD(qlf)`, `plotBCV(y)`, `plotQLDisp(fit)`, `plotSmear(et)` | `plotMDS!(fig[1, 1], y)`, ... draw (with a Makie backend loaded); without `!` they return what would be drawn |
 | `y$common.dispersion`, `fit$df.prior` | `y.common_dispersion`, `fit.df_prior` |
 
 ## 15. What is different, and what is missing
@@ -659,7 +670,8 @@ Different by design (all listed, with reasons, in
   levels with mixed case may come in a different order than in R; give
   `group` as a categorical vector to set the order.
 - Missing numbers are `NaN`.
-- Plot functions return values instead of drawing.
+- Plot functions without `!` return values instead of drawing; the `!`
+  versions draw with Makie.
 
 Not ported yet: the kallisto and oarfish readers,
 the binomial QL functions (`binQLFit` and friends), and

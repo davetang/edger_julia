@@ -42,3 +42,16 @@ jobs:
           # threaded loops are checked against R and against the serial path
           JULIA_NUM_THREADS: '2'
           OPENBLAS_CORETYPE: ${{ matrix.coretype }}
+
+  makie:
+    # The Makie extension, in its own environment (Makie is large)
+    name: Makie extension
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v2
+      - name: Test the Makie extension
+        run: julia --project=test/makie -e 'using Pkg; Pkg.instantiate(); include("test/makie/runtests.jl")'

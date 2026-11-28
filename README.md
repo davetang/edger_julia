@@ -103,8 +103,9 @@ does not copy) are listed in [PLAN.md](PLAN.md#deviations-from-edger).
 - Utilities: `goodTuring`, `sumTechReps`, `thinCounts`, `q2qnbinom`,
   `equalizeLibSizes`
 - Plots: `plotMDS`, `plotMD`, `plotBCV`, `plotQLDisp`, `plotSmear`,
-  `plotSpliceDGE`, `plotSplice`. They return what R would draw, for any
-  plotting package.
+  `plotSpliceDGE`, `plotSplice` return what R would draw; with a Makie
+  backend loaded (`using CairoMakie`), `plotMDS!(fig[1, 1], y)` and the
+  other `!` versions draw it.
 
 Not ported (yet): the kallisto and oarfish readers, the binomial QL
 functions, and SummarizedExperiment/Seurat conversion.
@@ -156,6 +157,9 @@ example data and the comparisons:
 ```sh
 micromamba run -n edger-ref Rscript test/reference/make_refs.R
 ```
+
+The Makie extension has its own tests, apart because Makie is large:
+`julia --project=test/makie -e 'using Pkg; Pkg.instantiate(); include("test/makie/runtests.jl")'`.
 
 The tests run the vignette's code. After changing it, or the package's
 output, regenerate the vignette's output blocks with

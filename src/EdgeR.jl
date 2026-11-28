@@ -49,6 +49,7 @@ export zscoreNBinom, zscoreDGE, camera, fry, rankSumTestWithCorrelation, roast, 
 export kegga, goana, topKEGG, topGO, getGeneKEGGLinks, getKEGGPathwayNames, goanaTrend, tricubeMovingAverage
 export removeExt, readDGE, featureCounts2DGEList, model_matrix, catchSalmon, catchRSEM, splitGencodeTxNames
 export MDS, plotMDS, plotMD, plotBCV, plotQLDisp, maPlot, plotSmear, plotSpliceDGE, plotSplice
+export plotMDS!, plotMD!, plotBCV!, plotQLDisp!, plotSmear!, plotSpliceDGE!, plotSplice!
 
 """The edgeR release this port tracks and is tested against."""
 const EDGER_VERSION = v"5.0.0"

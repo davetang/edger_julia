@@ -1,0 +1,13 @@
+# The tests of the Makie extension (ext/EdgeRMakieExt.jl), kept apart from
+# the main tests because Makie is large:
+#   julia --project=test/makie test/makie/runtests.jl
+[deps]
+DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
+EdgeR = "e4c777e8-4a14-485a-a17b-b8b116db40cf"
+Logging = "56ddb016-857b-54e1-b83d-db4d58db5568"
+Makie = "ee78f7c6-11fb-53f2-987a-cfe4a2b5a57a"
+TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[sources]
+EdgeR = {path = "../.."}

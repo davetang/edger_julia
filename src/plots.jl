@@ -473,3 +473,68 @@ function plotSplice(fit::DiffSplice; geneid=nothing, genecolname=nothing, rank::
     end
     return (gene=geneid, exons=collect(j), y=fit.coefficients[j], exon_id, marked, cex, xlab, ylab, main)
 end
+
+# ---------------------------------------------------------------------------
+# Drawing, with Makie (ext/EdgeRMakieExt.jl): methods are added when a Makie
+# backend is loaded (`using CairoMakie`, `using GLMakie`, ...)
+
+"""
+    plotMDS!(ax, y; labels=nothing, points=false, kwargs...)
+
+Draw the MDS plot of [`plotMDS`](@ref) (same keywords) into `ax`, a Makie
+`Axis` or a figure position such as `fig[1, 1]`, with the library labels
+(or points, with `points = true`), axis labels with the variance explained,
+as edgeR draws it. `y` can also be an [`MDS`](@ref). Returns the `MDS`.
+Needs a Makie backend: `using CairoMakie` (or GLMakie, WGLMakie).
+"""
+function plotMDS! end
+
+"""
+    plotMD!(ax, object; kwargs...)
+
+Draw the mean-difference plot of [`plotMD`](@ref) (same keywords) into
+`ax` (a Makie `Axis` or figure position), highlighting `status` as
+limma's `plotWithHighlights` does: for test results, up (red) and down
+(blue) genes. Returns plotMD's values. Needs a Makie backend.
+"""
+function plotMD! end
+
+"""
+    plotBCV!(ax, y)
+
+Draw edgeR's BCV plot of [`plotBCV`](@ref) into `ax` (a Makie `Axis` or
+figure position): tagwise BCVs as points, the common BCV as a line and the
+trend as a curve. Needs a Makie backend.
+"""
+function plotBCV! end
+
+"""
+    plotQLDisp!(ax, fit)
+
+Draw edgeR's quasi-likelihood dispersion plot of [`plotQLDisp`](@ref) into
+`ax` (a Makie `Axis` or figure position). Needs a Makie backend.
+"""
+function plotQLDisp! end
+
+"""
+    plotSmear!(ax, object; kwargs...)
+
+Draw edgeR's smear (MA) plot of [`plotSmear`](@ref) (same keywords) into
+`ax` (a Makie `Axis` or figure position): smeared and outlying genes in
+orange, `de_tags` in red, and the lowess curve if `lowess = true`. Needs a
+Makie backend.
+"""
+function plotSmear! end
+
+"""
+    plotSpliceDGE!(ax, lrt; kwargs...)
+    plotSplice!(ax, fit; kwargs...)
+
+Draw the exons of one gene, as edgeR's `plotSpliceDGE` and limma's
+`plotSplice` do ([`plotSpliceDGE`](@ref), [`plotSplice`](@ref), same
+keywords), into `ax` (a Makie `Axis` or figure position). Needs a Makie
+backend.
+"""
+function plotSpliceDGE! end
+
+@doc (@doc plotSpliceDGE!) function plotSplice! end
