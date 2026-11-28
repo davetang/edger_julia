@@ -10,8 +10,15 @@ let case = "numerics"
         for nm in ("full", "deficient", "contrast", "tall")
             x = r("qr_$(nm)_x")
             q = EdgeR.rqr(x)
-            @test close_to_ref(q.qr, r("qr_$(nm)_qr"); atol=1e-14)
-            @test close_to_ref(q.qraux, r("qr_$(nm)_qraux"); atol=1e-14)
+            # Beyond the rank, a column pivoted to the end holds rounding
+            # noise below row `rank` (its Householder vector and qraux come
+            # from ~1e-16 residuals), which differs with the BLAS kernel in
+            # R as in Julia, and is never used: compare the rest
+            k = q.rank
+            R = r("qr_$(nm)_qr")
+            @test close_to_ref(q.qr[:, 1:k], R[:, 1:k]; atol=1e-14)
+            @test close_to_ref(q.qr[1:k, k+1:end], R[1:k, k+1:end]; atol=1e-14)
+            @test close_to_ref(q.qraux[1:k], r("qr_$(nm)_qraux")[1:k]; atol=1e-14)
             @test q.rank == only(r("qr_$(nm)_rank"))
             @test q.pivot == r("qr_$(nm)_pivot")
             n = size(x, 1)

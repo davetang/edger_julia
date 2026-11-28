@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   test:
-    name: Julia ${{ matrix.version }} on ${{ matrix.os }}
+    name: Julia ${{ matrix.version }} on ${{ matrix.os }}${{ matrix.coretype && format(' (OpenBLAS {0})', matrix.coretype) || '' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -23,6 +23,13 @@ jobs:
         # The oldest supported release (Project.toml [compat]) and the latest.
         version: ['1.10', '1']
         os: [ubuntu-latest]
+        coretype: ['']
+        include:
+          # OpenBLAS's generic kernels: results must not depend on the BLAS
+          # kernel beyond the test tolerances (ties in rank tests, say)
+          - version: '1'
+            os: ubuntu-latest
+            coretype: Prescott
     steps:
       - uses: actions/checkout@v4
       - uses: julia-actions/setup-julia@v2
@@ -34,3 +41,4 @@ jobs:
         env:
           # threaded loops are checked against R and against the serial path
           JULIA_NUM_THREADS: '2'
+          OPENBLAS_CORETYPE: ${{ matrix.coretype }}

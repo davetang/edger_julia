@@ -356,6 +356,24 @@ predict_ns(s::NaturalSpline, newx::AbstractVector{<:Real}) =
 # ---------------------------------------------------------------------------
 # Least squares (lm.fit, lm.wfit) via LINPACK dqrls
 
+# Apply the j-th Householder reflection stored in column j of `x` to `v`, as
+# LINPACK's dqrsl does with BLAS ddot and daxpy, but in plain loops: BLAS
+# kernels can round differently depending on where a vector sits in memory,
+# and then genes with identical data would get slightly different results
+# (breaking ties in rank-based tests such as camera(use_ranks = true))
+function _householder!(v::AbstractVector{Float64}, x::AbstractMatrix{Float64}, j::Int, n::Int)
+    (length(v) >= n && size(x, 1) >= n) || throw(DimensionMismatch("_householder!"))
+    s = 0.0
+    @inbounds for i in j:n
+        s += x[i, j] * v[i]
+    end
+    t = -s / x[j, j]
+    @inbounds for i in j:n
+        v[i] += t * x[i, j]
+    end
+    return v
+end
+
 """
     qr_qty(q::RQR, y)
 
@@ -374,8 +392,7 @@ function qr_qty(q::RQR, y::AbstractVecOrMat{<:Real})
             q.qraux[j] == 0 && continue
             temp = x[j, j]
             x[j, j] = q.qraux[j]
-            t = -BLAS.dot(n - j + 1, view(x, j:n, j), 1, view(qty, j:n), 1) / x[j, j]
-            BLAS.axpy!(n - j + 1, t, view(x, j:n, j), 1, view(qty, j:n), 1)
+            _householder!(qty, x, j, n)
             x[j, j] = temp
         end
     end

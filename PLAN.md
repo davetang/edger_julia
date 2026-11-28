@@ -121,6 +121,19 @@ porting.
   `vignettes/edgeR-users.R`, its R version, gives the same numbers.
 - **Threads:** `test/test_threads.jl` checks that threaded and serial runs
   give bit-identical results; CI runs the tests with 2 threads.
+- **BLAS kernels:** results must not depend on the machine. The tests pass
+  with OpenBLAS forced (`OPENBLAS_CORETYPE`) to its Haswell, Zen (AMD,
+  as on GitHub's runners), Sandybridge and generic Prescott kernels, and CI
+  runs one job on Prescott. This found two things: a likelihood ratio near
+  zero is a difference of deviances in the hundreds, so its absolute
+  tolerance is 1e-9; and BLAS `ddot`/`daxpy` can round differently
+  depending on where a vector sits in memory, so genes with identical data
+  got slightly different `camera` statistics and broken ties in
+  `use_ranks = TRUE`. `qr_qty`/`qr_qy` now apply Householder reflections in
+  plain loops, so identical genes give identical results everywhere (R
+  has the same sensitivity through its BLAS). GitHub's CI found a third:
+  the QR test compared the part of a rank-deficient QR beyond the rank,
+  which is rounding noise (in R too) and unused; it now compares the rest.
 - **Edge cases to cover as functions arrive:** no replicates, a single group,
   zero-count libraries, near-Poisson dispersion, weights, matrix offsets,
   non-full-rank designs.

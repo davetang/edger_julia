@@ -9,7 +9,10 @@ let case = "lrt"
     tol = (rtol=RTOL_ITER, atol=1e-10)
 
     function check_lrt(prefix, lrt)
-        @test check_table(lrt.table, r("$(prefix)_table"); tol...)
+        # LR is a difference of deviances in the hundreds, so last-bit
+        # differences in the fits (another BLAS kernel) show at ~1e-10
+        # absolute in a near-zero LR
+        @test check_table(lrt.table, r("$(prefix)_table"); cols=(LR=(atol=1e-9,),), tol...)
         @test lrt.df_test == r("$(prefix)_df_test")
         expected = r("$(prefix)_comparison")
         # R's character(0) (no design names) is `nothing` here

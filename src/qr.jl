@@ -118,8 +118,7 @@ function qr_qy(q::RQR, y::AbstractVecOrMat{<:Real})
             q.qraux[j] == 0 && continue
             temp = x[j, j]
             x[j, j] = q.qraux[j]
-            t = -BLAS.dot(n - j + 1, view(x, j:n, j), 1, view(qy, j:n), 1) / x[j, j]
-            BLAS.axpy!(n - j + 1, t, view(x, j:n, j), 1, view(qy, j:n), 1)
+            _householder!(qy, x, j, n)      # plain loops, as in qr_qty
             x[j, j] = temp
         end
     end
