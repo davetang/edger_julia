@@ -362,6 +362,14 @@ porting.
 - [ ] A documentation site (Documenter.jl) from the docstrings and the
       vignette
 
+- [x] `model_matrix(formula, data)`: R's `model.matrix` for formulas as
+      strings, following R's own rules (stats `model.c`: terms sorted by
+      order, each factor in a term coded by contrasts or indicators by
+      `TermCode`, the first factor of a no-intercept model by indicators),
+      with R's column names and order. Tested against `model.matrix` on 34
+      formulas: identical names and values. Not supported: ordered factors
+      (polynomial contrasts), `^`, `.`, functions other than `factor`.
+
 ### Still open, small
 - `offset.prior` (new in edgeR 5.0: `getOffset`, `cpm`, `rpkm`,
   `normLibSizes`)
@@ -407,6 +415,8 @@ porting.
 | `featureCounts2DGEList` | converts Rsubread's `featureCounts()` list, including junction counts | reads featureCounts' text output and summary file; no junction counts | no Rsubread in Julia; the conversion after parsing follows edgeR |
 | Exon order in `featureCounts2DGEList` (`-f` counts) | gene IDs and chromosomes sorted in the R session's locale | by code point | as for `group` levels; the same in the C locale the references use |
 | Plot functions (`plotMDS`, `plotMD`, `plotBCV`, `plotQLDisp`, `plotSmear`, `plotSpliceDGE`, `plotSplice`) | draw the plot (`plotMDS` returns an `MDS` when `plot = FALSE`) | return what would be drawn, as named tuples (an `MDS` for `plotMDS`) | drawing needs a plotting package; a Makie extension can draw these |
+| Design formulas | formula objects, `model.matrix()` | `model_matrix("~ a + b", data)`, the formula as a string | Julia has no R formulas; StatsModels.jl's `@formula` codes and names columns differently from R |
+| `model_matrix` factor levels for strings | sorted in the session's locale | sorted by code point | as for `group` levels; give a categorical vector to set the order |
 | `plotMDS(method = "bcv")` | the older BCV distance, scheduled for removal | not ported (`ArgumentError`) | |
 | `plotMDS` coordinates | eigenvectors as LAPACK returns them | the same, but an axis may come out flipped | the sign LAPACK gives an eigenvector can change with last-bit rounding (different OpenBLAS kernels); tested up to sign |
 | `plotSmear` axis label for a `DGEList` | `"logFC : B-A "` (trailing space from `paste=""`) | `"logFC : B-A"` | |

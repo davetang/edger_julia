@@ -16,7 +16,7 @@ This is an unofficial port; see the README for credits and the licence.
 """
 module EdgeR
 
-using CategoricalArrays: categorical, droplevels!, levelcode, levels
+using CategoricalArrays: CategoricalArray, categorical, droplevels!, isordered, levelcode, levels
 using DataFrames: AbstractDataFrame, DataFrame, Not, hcat, names, nrow, select, select!
 import Random
 using Logging: NullLogger, with_logger
@@ -44,7 +44,7 @@ export dispPearson, dispDeviance, cutWithMinN
 export goodTuring, goodTuringProportions, sumTechReps, thinCounts
 export DiffSpliceDGE, diffSpliceDGE, topSpliceDGE, DiffSplice, diffSplice, topSplice
 export zscoreNBinom, zscoreDGE, camera, fry, rankSumTestWithCorrelation
-export removeExt, readDGE, featureCounts2DGEList
+export removeExt, readDGE, featureCounts2DGEList, model_matrix
 export MDS, plotMDS, plotMD, plotBCV, plotQLDisp, maPlot, plotSmear, plotSpliceDGE, plotSplice
 
 """The edgeR release this port tracks and is tested against."""
@@ -75,6 +75,7 @@ include("trended.jl")
 include("utilities.jl")
 include("splice.jl")
 include("geneset.jl")
+include("modelmatrix.jl")
 include("readers.jl")
 include("plots.jl")
 include("precompile.jl")

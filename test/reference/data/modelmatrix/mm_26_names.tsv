@@ -1,0 +1,6 @@
+# kind=vector type=character length=5
+(Intercept)
+factor(num)2
+factor(num)3
+groupB
+groupC

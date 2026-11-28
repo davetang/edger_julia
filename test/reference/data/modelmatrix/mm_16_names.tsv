@@ -1,0 +1,9 @@
+# kind=vector type=character length=8
+(Intercept)
+sexM
+groupA:batchb1
+groupB:batchb1
+groupC:batchb1
+groupA:batchb2
+groupB:batchb2
+groupC:batchb2

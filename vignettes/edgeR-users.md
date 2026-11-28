@@ -92,6 +92,7 @@ differences that matter here:
 | `sum(p < 0.05)` | `count(<(0.05), p)` | or `sum(p .< 0.05)` |
 | `NULL`, `NA`, `TRUE` | `nothing`, `NaN` or `missing`, `true` | |
 | `factor(x)` | a categorical vector | `DGEList` makes `group` one for you |
+| `model.matrix(~a + b, data = d)` | `model_matrix("~a + b", d)` | the formula is a string |
 | `head(df)`, `nrow(df)` | `first(df, 6)`, `nrow(df)` | DataFrames.jl |
 | `?topTags` | `?topTags` | at the REPL |
 
@@ -223,29 +224,15 @@ count(keep)
 
 ## 6. The design matrix
 
-edgeR uses R's formulas: `model.matrix(~patient + group)`. EdgeR.jl takes
-the design as a numeric matrix, or as a data frame whose column names
-name the coefficients (those names are then used in results). For the
-usual case, factors only, this short function builds what
-`model.matrix` builds: an intercept, then for each factor one column per
-level after the first.
+`model_matrix` is R's `model.matrix`, with the formula written as a
+string:
 
 ```r
 design <- model.matrix(~patient + group, data = samples)
 ```
 
 ```julia
-function model_matrix(df, factors...)
-    X = DataFrame("(Intercept)" => ones(nrow(df)))
-    for f in factors
-        levs = sort(unique(df[!, f]))
-        for l in levs[2:end]
-            X[!, string(f, l)] = Float64.(df[!, f] .== l)
-        end
-    end
-    return X
-end
-design = model_matrix(samples, "patient", "group")
+design = model_matrix("~ patient + group", samples)
 ```
 
 <!-- output -->
@@ -262,13 +249,18 @@ design = model_matrix(samples, "patient", "group")
    6 │         1.0        0.0        1.0           1.0
 ```
 
-The column names match R's: `groupTreated` is the treatment effect,
-within patients. Levels are sorted alphabetically, as R's `factor()` sorts
-them (by character code: with ASCII names that is the same). Without a
-`design`, the fitting functions use `~group`, as edgeR does. (For full
-formulas, interactions and numeric covariates included, the
-[StatsModels.jl](https://github.com/JuliaStats/StatsModels.jl) package
-builds model matrices from `@formula(...)`.)
+The columns, their names and their order are R's: string columns are
+factors with treatment contrasts (one column per level after the first),
+numeric columns are covariates, and `0 +` (no intercept), interactions
+(`*`, `:`), nested terms (`~ group + group:batch`) and `factor(x)` work as
+in R. `groupTreated` is the treatment effect, within patients. Levels are
+sorted alphabetically, as R's `factor()` sorts them (by character code:
+with ASCII names that is the same); to choose the order, make the column
+a categorical vector, `samples.group = categorical(samples.group;
+levels=["Treated", "Control"])` (from the CategoricalArrays package). The
+design is a data frame whose column names name the coefficients in the
+results; any numeric matrix works too. Without a `design`, the fitting
+functions use `~group`, as edgeR does.
 
 ## 7. Exploring the samples
 
@@ -625,6 +617,7 @@ same: the same DE genes in every workflow, p-values within 3e-8.
 | `DGEList(counts, group = g)` | `DGEList(counts; group=g, rownames=..., colnames=...)` |
 | `readDGE(files, columns = c(1, 2))` | `readDGE(files; columns=(1, 2), header=false)` |
 | `featureCounts2DGEList(fc)` | `featureCounts2DGEList("counts.txt")` (reads featureCounts' output file) |
+| `model.matrix(~batch + group, data = samples)` | `model_matrix("~batch + group", samples)` |
 | `filterByExpr(y, design)` | `filterByExpr(y; design)` |
 | `y[keep, , keep.lib.sizes = FALSE]` | `getindex(y, keep, :; keep_lib_sizes=false)` |
 | `normLibSizes(y)`, `calcNormFactors(y)` | `normLibSizes(y)` |
@@ -649,7 +642,9 @@ same: the same DE genes in every workflow, p-values within 3e-8.
 Different by design (all listed, with reasons, in
 [PLAN.md](../PLAN.md#deviations-from-edger)):
 
-- No formula interface; build the design as in section 6.
+- Formulas are strings, read by `model_matrix`; there are no formula
+  objects. Ordered factors (R's polynomial contrasts) and `^` in formulas
+  are not supported.
 - `decideTests` returns a vector of -1/0/1, not a matrix. On an
   `exactTest` result it keeps up and down apart; edgeR 5.0.0 does not (a
   bug).

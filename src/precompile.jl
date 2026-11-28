@@ -12,8 +12,10 @@
     Xg = hcat(ones(6), [0.0, 0, 0, 1, 1, 1])
     X = hcat(Xg, [0.0, 1, 0, 0, 1, 0])          # plus a batch: Levenberg fits
     Xdf = DataFrame(X, ["(Intercept)", "groupB", "batch2"])
+    samples = DataFrame(group=group, batch=["1", "2", "1", "1", "2", "1"])
     @compile_workload begin
         with_logger(NullLogger()) do
+            model_matrix("~ batch + group", samples)
             for c in (counts, Float64.(counts))
                 y = DGEList(c; group)
                 y = getindex(y, filterByExpr(y), :; keep_lib_sizes=false)

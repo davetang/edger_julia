@@ -1,0 +1,4 @@
+# kind=vector type=character length=3
+(Intercept)
+x:batchb1
+x:batchb2

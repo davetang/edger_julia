@@ -1,0 +1,8 @@
+# kind=vector type=character length=7
+(Intercept)
+groupA:`my var`u
+groupB:`my var`u
+groupC:`my var`u
+groupA:`my var`v
+groupB:`my var`v
+groupC:`my var`v

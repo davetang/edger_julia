@@ -46,8 +46,10 @@ tr = glmTreat(fit; coef="groupB", lfc=log2(1.5))   # fold changes above 1.5
 topTags(tr)
 ```
 
-For other designs pass `design`, a matrix or a `DataFrame` whose column
-names name the coefficients, and test contrasts with
+For other designs pass `design`, built from a formula with
+`model_matrix("~ batch + group", samples)` (R's `model.matrix`, the formula
+as a string, with R's columns and names), or any matrix or `DataFrame`
+whose column names name the coefficients; test contrasts with
 `contrast=[-1, 1, 0]`. The likelihood ratio pipeline is
 `estimateDisp(y; design)`, `glmFit` and `glmLRT`; the classic one, for two
 groups, `estimateDisp(y)` and `exactTest(y)`. Counts can come from files:
@@ -81,6 +83,7 @@ does not copy) are listed in [PLAN.md](PLAN.md#deviations-from-edger).
 
 ## What is ported
 
+- Designs: `model_matrix` (R's `model.matrix`, formulas as strings)
 - Data and normalisation: `DGEList`, `cpm`, `rpkm`, `aveLogCPM`,
   `normLibSizes` (TMM, TMMwsp, RLE, upper quartile), `filterByExpr`,
   `readDGE`, `featureCounts2DGEList` (from featureCounts' output file)

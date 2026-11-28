@@ -5,6 +5,9 @@
 The first release: a port of edgeR 5.0.0 (Bioconductor 3.24) covering the
 standard differential expression workflows.
 
+- Designs: `model_matrix`, R's `model.matrix` for formulas given as
+  strings (factors, covariates, interactions, nested terms, no intercept),
+  with R's columns and names.
 - Data and normalisation: `DGEList`, `cpm`, `rpkm`, `aveLogCPM`,
   `normLibSizes` (TMM, TMMwsp, RLE, upper quartile), `filterByExpr`,
   `readDGE`, `featureCounts2DGEList` (from featureCounts' output file).

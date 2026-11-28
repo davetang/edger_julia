@@ -2,7 +2,7 @@
 
 using EdgeR
 using CategoricalArrays: categorical, levels
-using DataFrames: DataFrame, Not, names, select
+using DataFrames: DataFrame, Not, names, nrow, select
 using LinearAlgebra: diagm
 using Random
 using Logging
@@ -56,6 +56,9 @@ using .RefTools
     end
     @testset "gene set tests" begin
         include("test_geneset.jl")
+    end
+    @testset "model_matrix" begin
+        include("test_modelmatrix.jl")
     end
     @testset "file readers" begin
         include("test_readers.jl")

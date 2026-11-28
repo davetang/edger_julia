@@ -41,13 +41,9 @@ column(name) = [r[findfirst(==(name), sheader)] for r in srows]
 group = column("group")
 blocks = setdiff(sheader[2:end], ["group"])
 
-# model.matrix(~ <blocks> + group): treatment contrasts, levels sorted
-function dummies(x, name)
-    lv = sort(unique(x))
-    return [Float64(v == l) for v in x, l in lv[2:end]], ["$name$l" for l in lv[2:end]]
-end
-parts = [dummies(column(b), b) for b in [blocks; "group"]]
-design = DataFrame(hcat(ones(length(group)), first.(parts)...), ["(Intercept)"; reduce(vcat, last.(parts))])
+# model.matrix(~ <blocks> + group), as compare/edger.R builds it
+samples = DataFrame([h => column(h) for h in sheader[2:end]])
+design = model_matrix("~ " * join(["`$b`" for b in [blocks; "group"]], " + "), samples)
 coef = size(design, 2)
 names(design) == split(rinfo["design"], ' ') ||
     error("the design differs from R's: $(names(design)) against $(rinfo["design"]) (level order?)")

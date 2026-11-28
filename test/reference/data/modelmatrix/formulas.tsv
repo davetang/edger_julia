@@ -1,0 +1,35 @@
+# kind=vector type=character length=34
+~group
+~0 + group
+~group - 1
+~1 + group
+~ 1
+~group + batch
+~0 + group + batch
+~batch + group
+~group * batch
+~group:batch
+~0 + group:batch
+~group + group:batch
+~group + batch + group:batch
+~batch:group + group
+~group * batch * sex
+~sex + group:batch
+~x
+~0 + x
+~group + x
+~group * x
+~group:x
+~0 + group + group:x
+~x:batch
+~group + x + x:batch
+~factor(num)
+~factor(num) + group
+~num
+~group + batch + sex
+~flag
+~group + flag
+y ~ group + batch
+~ `group` + batch
+~ `my var` + group
+~ group:`my var`
