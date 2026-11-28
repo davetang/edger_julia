@@ -58,4 +58,41 @@ let case = "geneset"
         end
         @test check_table(fry(z; index=sets[1:3], design=X, contrast=2, sort="mixed", ID=gn), r("fry_mixed"); tol...)
     end
+
+    # Rotation p-values count rotated statistics above the observed one, so
+    # with R's own normal deviates they agree exactly
+    @testset "roast and mroast" begin
+        nr(name) = r("$(name)_normals")
+        function check_roast(name, res)
+            @test res.p_value.P_Value == r("$(name)_p")
+            @test close_to_ref(res.p_value.Active_Prop, r("$(name)_active"); rtol=1e-15)
+            @test res.ngenes_in_set == only(r("$(name)_ngenes"))
+        end
+        mt = (rtol=1e-12, atol=1e-15)
+        check_roast("roast", quiet(() -> roast(y; index=1:20, design, contrast=[-1, 1, 0], nrot=1100, normals=nr("roast"))))
+        @test check_table(quiet(() -> mroast(y; index=sets, design, contrast=[-1, 1, 0], nrot=199, normals=nr("mroast"))),
+                          r("mroast"); mt...)
+        fitl = glmQLFit(y; design, legacy=true)
+        @test check_table(quiet(() -> mroast(fitl; index=sets[1:2], contrast=[-1, 0, 1], nrot=99, sort="mixed",
+                                             normals=nr("mroast_glm"))), r("mroast_glm"); mt...)
+        z = r("zmat")
+        X = Matrix(design)
+        gw = r("gene_weights")
+        check_roast("roast_floor", roast(z; index=1:20, design=X, contrast=2, set_statistic="floormean", nrot=199,
+                                         normals=nr("roast_floor")))
+        check_roast("roast_mean50", roast(z; index=1:20, design=X, contrast=[-1, 1, 0], set_statistic="mean50",
+                                          gene_weights=gw, nrot=199, normals=nr("roast_mean50")))
+        check_roast("roast_msq", roast(z; index=1:20, design=X, contrast=[-1, 1, 0], set_statistic="msq",
+                                       gene_weights=gw, nrot=1500, normals=nr("roast_msq")))
+        @test check_table(mroast(z; index=sets[1:3], design=X, contrast=2, trend=true, gene_weights=r("gene_weights_600"),
+                                 nrot=199, sort="mixed", midp=false, ID=gn, normals=nr("mroast_trend")),
+                          r("mroast_trend"); mt...)
+        @test check_table(mroast(z; index=sets[1:3], design=X, contrast=3, robust=true, nrot=99, sort="none", ID=gn,
+                                 normals=nr("mroast_robust")), r("mroast_robust"); mt...)
+        # Julia's random numbers: valid p-values, and a list of sets goes to mroast
+        res = roast(z; index=1:20, design=X, contrast=[-1, 1, 0], nrot=99, rng=Random.MersenneTwister(1))
+        @test all(p -> 0 < p <= 1, res.p_value.P_Value)
+        @test roast(z; index=sets[1:2], design=X, contrast=2, nrot=9, ID=gn) isa DataFrame
+        @test_throws ArgumentError roast(z; index=1:20, design=X, nrot=99, normals=zeros(10))
+    end
 end

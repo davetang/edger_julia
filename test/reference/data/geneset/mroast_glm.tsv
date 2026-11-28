@@ -1,0 +1,4 @@
+# kind=table types=character,integer,double,double,character,double,double,double,double nrow=2
+rownames	NGenes	PropDown	PropUp	Direction	PValue	FDR	PValue.Mixed	FDR.Mixed
+downC	20	0.94999999999999996	0	Down	0.01	0.01	0.01	0.01
+upB	20	0.10000000000000001	0.050000000000000003	Down	0.13	0.13	0.38	0.38

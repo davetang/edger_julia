@@ -21,7 +21,7 @@ standard differential expression workflows.
 - Tests: `glmQLFit`, `glmQLFTest` (UPSHOT/TREAT thresholds), `glmTreat`,
   `glmFit`, `glmLRT`, `exactTest`, `binomTest`, `topTags`, `decideTests`.
 - Splicing (`diffSpliceDGE`, `diffSplice`, `topSpliceDGE`, `topSplice`),
-  gene set tests (`camera`, `fry`), utilities (`goodTuring`, `sumTechReps`,
+  gene set tests (`camera`, `fry`, `roast`, `mroast`), utilities (`goodTuring`, `sumTechReps`,
   `thinCounts`, `q2qnbinom`, `equalizeLibSizes`), and the values behind the
   plots (`plotMDS`, `plotMD`, `plotBCV`, `plotQLDisp`, `plotSmear`,
   `plotSpliceDGE`, `plotSplice`).

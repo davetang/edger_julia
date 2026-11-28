@@ -59,3 +59,43 @@ put_tab("fry_one", fry(y, sets$downC, design, contrast = "C"))
 for(st in c("none", "residual.sd", "posterior.sd", "p2"))
 	put_tab(paste0("fry_default_", gsub(".", "_", st, fixed = TRUE)), fry(z, sets[1:3], design, contrast = c(-1, 1, 0), standardize = st))
 put_tab("fry_mixed", fry(z, sets[1:3], design, contrast = 2, sort = "mixed"))
+
+# --- roast and mroast. Their rotations use rnorm(): each call is run after
+# set.seed(), and the same stream of standard normals is written for the
+# Julia tests to replay (nrot * (df.residual + 1) per gene set). nrot = 1100
+# and 1500 take two chunks of rotations.
+rotated <- function(name, seed, nnormals, f) {
+	set.seed(seed)
+	value <- f()
+	set.seed(seed)
+	write_ref(paste0(name, "_normals"), rnorm(nnormals))
+	value
+}
+put_roast <- function(name, r) {
+	write_ref(paste0(name, "_p"), r$p.value$P.Value)
+	write_ref(paste0(name, "_active"), r$p.value$Active.Prop)
+	write_ref(paste0(name, "_ngenes"), r$ngenes.in.set)
+}
+neff <- ncol(d$counts) - ncol(design) + 1
+put_roast("roast", rotated("roast", 31, 1100 * neff,
+	function() roast(y, sets$upB, design, contrast = c(-1, 1, 0), nrot = 1100)))
+put_tab("mroast", rotated("mroast", 32, 4 * 199 * neff,
+	function() mroast(y, sets, design, contrast = c(-1, 1, 0), nrot = 199)))
+put_tab("mroast_glm", rotated("mroast_glm", 33, 2 * 99 * neff,
+	function() mroast(fitl, sets[1:2], contrast = c(-1, 0, 1), nrot = 99, sort = "mixed")))
+gw <- c(rep(1, 10), rep(-1, 5), seq(0.5, 2.5, length.out = 5))
+write_ref("gene_weights", gw)
+put_roast("roast_floor", rotated("roast_floor", 34, 199 * neff,
+	function() roast(z, sets$upB, design, contrast = 2, set.statistic = "floormean", nrot = 199)))
+put_roast("roast_mean50", rotated("roast_mean50", 35, 199 * neff,
+	function() roast(z, 1:20, design, contrast = c(-1, 1, 0), set.statistic = "mean50", gene.weights = gw, nrot = 199)))
+put_roast("roast_msq", rotated("roast_msq", 36, 1500 * neff,
+	function() roast(z, 1:20, design, contrast = c(-1, 1, 0), set.statistic = "msq", gene.weights = gw, nrot = 1500)))
+gw600 <- rep(1, 600)
+gw600[1:40] <- seq(-1, 2, length.out = 40)
+write_ref("gene_weights_600", gw600)
+put_tab("mroast_trend", rotated("mroast_trend", 37, 3 * 199 * neff,
+	function() mroast(z, sets[1:3], design, contrast = 2, trend = TRUE, gene.weights = gw600, nrot = 199,
+		sort = "mixed", midp = FALSE)))
+put_tab("mroast_robust", rotated("mroast_robust", 38, 3 * 99 * neff,
+	function() mroast(z, sets[1:3], design, contrast = 3, robust = TRUE, nrot = 99, sort = "none")))

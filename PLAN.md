@@ -293,9 +293,8 @@ porting.
       for matrices (limma's `camera.default` with fixed or estimated
       inter-gene correlation, ranks, array weights; `fry.default` with all
       four `standardize` options), `rankSumTestWithCorrelation`. Agreement:
-      z-scores 2e-12, p-values 3e-14. Not ported: `roast`, `mroast` and
-      `romer`, which test by random rotations (R's `rnorm`); `fry` is
-      `roast`'s limit for infinitely many rotations.
+      z-scores 2e-12, p-values 3e-14. `roast` and `mroast` followed after
+      v0.1 (below); `romer` is not ported.
 - [x] 6d: readers without new dependencies. `readDGE` (one count file per
       library, htseq-count style or with a header) with limma's
       `removeExt`, and `featureCounts2DGEList` reading featureCounts' text
@@ -388,6 +387,15 @@ porting.
       offset: factors, offsets and CPM to 1e-12, dispersions and tests as
       without it.
 
+- [x] `roast` and `mroast` (limma, with edgeR's methods for `DGEList` and
+      `DGEGLM`): rotation gene set tests with every set statistic
+      (`mean`, `floormean`, `mean50`, `msq`), gene weights, trended and
+      robust priors and limma's chunked rotations. The rotations use
+      Julia's random numbers, or `normals`, standard normal deviates to
+      use instead: given the `rnorm()` draws R used, the p-values are
+      exactly R's (tested on 8 cases). `romer` is not ported (it also needs
+      limma's `propTrueNull` and `tmixture.vector`).
+
 ### Still open, small
 - `DGEList` from a data frame with annotation columns; `y$design` as the
   default design in `filterByExpr`; `glmFit` on a `DGEGLM`'s `prior.df`
@@ -437,6 +445,7 @@ porting.
 | `normLibSizes(renormalize.offset = TRUE)` | converts the offset to `offset.prior` but keeps the offset, which still takes precedence in `getOffset`, so the new factors are not used | drops the offset | the documented intent |
 | `catchSalmon`, `catchRSEM` results | extra components of the `DGEList` (`y$overdispersion.prior`, `y$resample.type`, `y$divided.counts`, `y$other$effective.length`) | `y.other["overdispersion_prior"]`, `["resample_type"]`, `["divided_counts"]`, `["effective_length"]` | a Julia `DGEList` has fixed fields, plus `other` for such components |
 | `catchSalmon` when `meta_info.json` has no `samp_type` | fails (`ResampleType[j] <- NULL`) | `"bootstrap"` | edgeR's intent (it tests `ResampleType` instead of `Type`) |
+| `roast`, `mroast` rotations | R's `rnorm()` | Julia's random numbers (`rng`), or the deviates in `normals` | random either way; `normals` reproduces R's p-values exactly |
 | `plotMDS(method = "bcv")` | the older BCV distance, scheduled for removal | not ported (`ArgumentError`) | |
 | `plotMDS` coordinates | eigenvectors as LAPACK returns them | the same, but an axis may come out flipped | the sign LAPACK gives an eigenvector can change with last-bit rounding (different OpenBLAS kernels); tested up to sign |
 | `plotSmear` axis label for a `DGEList` | `"logFC : B-A "` (trailing space from `paste=""`) | `"logFC : B-A"` | |
@@ -471,6 +480,16 @@ Worth reporting to the edgeR maintainers:
   wrong variable (`ResampleType` is never NULL), so a `meta_info.json`
   without `samp_type` stops with "replacement has length zero" instead of
   defaulting to bootstrap samples.
+- limma `.roastEffects` with `set.statistic = "msq"` and gene weights
+  replaces `gene.weights` by `sqrt(abs(gene.weights))` inside the loop over
+  rotation chunks, so with more than 1000 rotations later chunks use
+  `|w|^(1/4)`, `|w|^(1/8)`, ... (the port follows limma, so its p-values
+  match).
+- limma `.roastEffects`: when only some genes have finite `df.prior`, the
+  rotated variances of the others are left as the residual variances
+  rather than set to `var.prior`. The port follows limma.
+- limma `mroast` takes an `adjust.method` argument but always computes the
+  FDRs with `method = "BH"`.
 - `DGEList.default`: `abs(sum(log(norm.factors)) > 1e-6)` takes `abs()` of
   the comparison, so factors whose product is below one never warn.
 - `estimateDisp.default` with `trend.method = "none"`: `m0` is built with

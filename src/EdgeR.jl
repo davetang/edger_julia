@@ -44,7 +44,7 @@ export estimateGLMTrendedDisp, estimateGLMRobustDisp, dispBinTrend, dispCoxReidP
 export dispPearson, dispDeviance, cutWithMinN
 export goodTuring, goodTuringProportions, sumTechReps, thinCounts
 export DiffSpliceDGE, diffSpliceDGE, topSpliceDGE, DiffSplice, diffSplice, topSplice
-export zscoreNBinom, zscoreDGE, camera, fry, rankSumTestWithCorrelation
+export zscoreNBinom, zscoreDGE, camera, fry, rankSumTestWithCorrelation, roast, mroast
 export removeExt, readDGE, featureCounts2DGEList, model_matrix, catchSalmon, catchRSEM, splitGencodeTxNames
 export MDS, plotMDS, plotMD, plotBCV, plotQLDisp, maPlot, plotSmear, plotSpliceDGE, plotSplice
 
@@ -76,6 +76,7 @@ include("trended.jl")
 include("utilities.jl")
 include("splice.jl")
 include("geneset.jl")
+include("roast.jl")
 include("modelmatrix.jl")
 include("readers.jl")
 include("transcripts.jl")
