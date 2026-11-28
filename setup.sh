@@ -31,6 +31,9 @@ STATMOD_SHA256=5f83d82043c5e26f1048fc0139580da1b7e40becf95fb4cb26ed3afcd46a581d
 # for the references of the Salmon reader (catchSalmon reads meta_info.json)
 JSONLITE_VERSION=2.0.0
 JSONLITE_SHA256=75eb910c82b350ec33f094779da0f87bff154c232e4ae39c9896a9b89f3ac82d
+# for the references of goana/kegga's trend correction (Wallenius' distribution)
+BIASEDURN_VERSION=2.0.12
+BIASEDURN_SHA256=29b3b596431c5364e3be9aae2068adb44a205de31c66ec3fa1ef06a4ab8c5792
 
 BIOC_URL=https://bioconductor.org/packages/$BIOC_VERSION/bioc/src/contrib
 CRAN_URL=https://cloud.r-project.org/src/contrib
@@ -118,6 +121,7 @@ install_r() {
     command -v micromamba >/dev/null || die "micromamba not found"
     fetch_src "$CRAN_URL" statmod "$STATMOD_VERSION" "$STATMOD_SHA256"
     fetch_src "$CRAN_URL" jsonlite "$JSONLITE_VERSION" "$JSONLITE_SHA256"
+    fetch_src "$CRAN_URL" BiasedUrn "$BIASEDURN_VERSION" "$BIASEDURN_SHA256"
     fetch_src "$BIOC_URL" limma "$LIMMA_VERSION" "$LIMMA_SHA256"
     fetch_src "$BIOC_URL" edgeR "$EDGER_VERSION" "$EDGER_SHA256"
 
@@ -130,7 +134,8 @@ install_r() {
     fi
 
     local pkg version
-    for pkg in statmod:$STATMOD_VERSION jsonlite:$JSONLITE_VERSION limma:$LIMMA_VERSION edgeR:$EDGER_VERSION; do
+    for pkg in statmod:$STATMOD_VERSION jsonlite:$JSONLITE_VERSION BiasedUrn:$BIASEDURN_VERSION limma:$LIMMA_VERSION \
+               edgeR:$EDGER_VERSION; do
         version=${pkg#*:} pkg=${pkg%%:*}
         if micromamba run -n "$R_ENV" Rscript -e \
             "quit(status = !requireNamespace('$pkg', quietly = TRUE) || packageVersion('$pkg') != '$version')" \

@@ -661,7 +661,7 @@ Different by design (all listed, with reasons, in
 - Missing numbers are `NaN`.
 - Plot functions return values instead of drawing.
 
-Not ported yet: the gene-length trend correction of `goana` and `kegga`, the kallisto and oarfish readers,
+Not ported yet: the kallisto and oarfish readers,
 the binomial QL functions (`binQLFit` and friends), and
 SummarizedExperiment and Seurat conversion.
 

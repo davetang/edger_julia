@@ -58,3 +58,28 @@ put_tab("top_kegg", topKEGG(k1))
 put_tab("top_kegg_up", topKEGG(k1, sort = "up", number = 5, truncate.path = 8))
 put_tab("top_kegg_p", topKEGG(k2, p.value = 0.5))
 write_ref("de_up", genes[p.adjust(lrt$table$PValue, "BH") < 0.05 & lrt$table$logFC > 0])
+
+# --- Wallenius' noncentral hypergeometric distribution (BiasedUrn), and the
+# trend correction: goanaTrend, tricubeMovingAverage, kegga with a covariate
+wx <- c(3, 0, 8, 5, 12, 40, 2, 30, 1, 150, 20)
+wm1 <- c(10, 10, 10, 10, 30, 200, 5, 60, 25, 400, 80)
+wm2 <- c(20, 20, 20, 20, 500, 1000, 3000, 40, 975, 3600, 920)
+wn <- c(8, 8, 8, 8, 60, 150, 40, 50, 30, 600, 70)
+wo <- c(1, 2.5, 0.3, 2.5, 1.7, 0.6, 4, 1.2, 0.05, 1.05, 8)
+write_ref("wx", wx); write_ref("wm1", wm1); write_ref("wm2", wm2); write_ref("wn", wn); write_ref("wo", wo)
+# (BiasedUrn's functions take one set of parameters at a time)
+write_ref("dwnc", mapply(BiasedUrn::dWNCHypergeo, wx, wm1, wm2, wn, wo))
+write_ref("pwnc_upper", mapply(function(x, m1, m2, n, o)
+	BiasedUrn::pWNCHypergeo(x, m1, m2, n, o, lower.tail = FALSE) + BiasedUrn::dWNCHypergeo(x, m1, m2, n, o),
+	wx, wm1, wm2, wn, wo))
+write_ref("tma", tricubeMovingAverage(c(0, 0, 1, 0, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 0), span = 0.4))
+set.seed(62)
+glen <- round(rgamma(length(genes), 2, 0.002))
+write_ref("gene_length", glen)
+isde <- p.adjust(lrt$table$PValue, "BH") < 0.05
+write_ref("goana_trend", goanaTrend(isde, glen))
+put_tab("kegga_trend", kegga(lrt, gene.pathway = gp, pathway.names = pn, trend = TRUE))
+put_tab("kegga_length", kegga(lrt, gene.pathway = gp, pathway.names = pn, trend = glen))
+np <- goanaTrend(genes %in% genes[1:30], glen)
+put_tab("kegga_nullprob", kegga(list(First = genes[1:30]), universe = genes, gene.pathway = gp, pathway.names = pn,
+	null.prob = np))

@@ -9,8 +9,8 @@
 # goana in limma reads Bioconductor's GO.db and org.*.eg.db annotation
 # packages, which have no Julia equivalent: here the gene-to-GO annotation is
 # given as a table. The adjustment for a covariate such as gene length
-# (`covariate`, `null.prob`) needs Wallenius' noncentral hypergeometric
-# distribution (R package BiasedUrn) and is not ported.
+# (`covariate`, `null.prob`) uses Wallenius' noncentral hypergeometric
+# distribution (wallenius.jl).
 
 # ---------------------------------------------------------------------------
 # The hypergeometric distribution
@@ -162,19 +162,25 @@ function _de_lists(de)
     return make_unique(String.(names_)), lists
 end
 
-function _no_trend(null_prob, covariate)
-    (null_prob === nothing && covariate === nothing) ||
-        throw(ArgumentError("null_prob and covariate (the trend correction) need Wallenius' noncentral " *
-                            "hypergeometric distribution, which is not ported"))
-end
-
 # Overlap counts and Fisher p-values for each term (the code shared by
 # kegga.default and goana.default)
-function _overlap(lists, setnames, universe, geneid, termid)
+function _overlap(lists, setnames, universe, geneid, termid; covariate=nothing, null_prob=nothing)
     NGenes = length(universe)
     NGenes < 1 && throw(ArgumentError("No annotated genes found in universe"))
     uset = Set(universe)
     lists = [filter(in(uset), l) for l in lists]
+    # the trend of DE in the covariate, all lists together
+    if covariate !== nothing
+        null_prob === nothing || @info "null_prob being recomputed from covariate"
+        allde = Set(reduce(vcat, lists; init=String[]))
+        isDE = [g in allde for g in universe]
+        if any(isDE)
+            null_prob = goanaTrend(isDE, covariate)
+        else
+            @info "No DE genes"
+            null_prob = nothing
+        end
+    end
     keep = [g in uset for g in geneid]
     any(keep) || throw(ArgumentError("Pathways do not overlap with universe"))
     geneid, termid = geneid[keep], termid[keep]
@@ -190,8 +196,27 @@ function _overlap(lists, setnames, universe, geneid, termid)
         end
     end
     nde = length.(lists)
-    P = [rphyper(S[i, 1+j] - 0.5, nde[j], NGenes - nde[j], S[i, 1]; lower_tail=false)
-         for i in axes(S, 1), j in eachindex(lists)]
+    if null_prob === nothing
+        # Fisher's exact test
+        P = [rphyper(S[i, 1+j] - 0.5, nde[j], NGenes - nde[j], S[i, 1]; lower_tail=false)
+             for i in axes(S, 1), j in eachindex(lists)]
+    else
+        # Wallenius' test: the odds of DE for the term's genes against the rest
+        pp = Dict(zip(universe, null_prob))
+        PP = zeros(length(terms))
+        for (g, t) in zip(geneid, termid)
+            PP[tindex[t]] += pp[g]
+        end
+        SumPP = rsum(null_prob)
+        M2 = NGenes .- S[:, 1]
+        Odds = PP ./ (SumPP .- PP) .* M2 ./ S[:, 1]
+        P = Matrix{Float64}(undef, length(terms), length(lists))
+        foreach_chunk(length(terms)) do rows
+            for i in rows, j in eachindex(lists)
+                P[i, j] = _wnc_upper(Int(S[i, 1+j]), Int(S[i, 1]), Int(M2[i]), nde[j], Odds[i])
+            end
+        end
+    end
     out = DataFrame(rownames=terms, N=Int.(S[:, 1]))
     for (j, s) in enumerate(setnames)
         out[!, s] = Int.(S[:, 1+j])
@@ -221,12 +246,18 @@ downloaded from KEGG ([`getGeneKEGGLinks`](@ref),
 [`getKEGGPathwayNames`](@ref)) for `species` (`"Hs"`, `"Mm"`, ... or a KEGG
 code in `species_KEGG`). Returns a DataFrame with `rownames` (pathway IDs),
 `Pathway`, `N`, the DE counts and the p-values (`P_Up`, ...); see
-[`topKEGG`](@ref). limma's correction for a covariate such as gene length
-(`covariate`, `null.prob`, edgeR's `trend`) is not ported.
+[`topKEGG`](@ref).
+
+Genes more often found DE because of their length or abundance, say, are
+allowed for with `covariate`, one value per gene of `universe` (for a test
+result: `trend = true` for its `logCPM`, or the name of a column of
+`genes`, or a vector): the probability of DE is a trend in it
+([`goanaTrend`](@ref)), or `null_prob` gives it directly, and the tests
+use Wallenius' noncentral hypergeometric distribution instead of Fisher's
+exact test.
 """
 function kegga(de; universe=nothing, restrict_universe::Bool=false, species="Hs", species_KEGG=nothing,
                convert::Bool=false, gene_pathway=nothing, pathway_names=nothing, null_prob=nothing, covariate=nothing)
-    _no_trend(null_prob, covariate)
     setnames, lists = _de_lists(de)
     if species_KEGG === nothing && (gene_pathway === nothing || pathway_names === nothing)
         haskey(_KEGG_SPECIES, String(species)) || throw(ArgumentError("unknown species $species"))
@@ -243,13 +274,27 @@ function kegga(de; universe=nothing, restrict_universe::Bool=false, species="Hs"
 
     if universe === nothing
         universe = unique(geneid)
+        if !(null_prob === nothing && covariate === nothing)
+            @info "Ignoring covariate and null_prob because universe not set"
+            null_prob = covariate = nothing
+        end
     else
-        universe = string.(collect(universe))
-        isempty(universe) && throw(ArgumentError("No genes in universe"))
-        restrict_universe && (universe = filter(in(Set(geneid)), universe))
-        universe = unique(universe)
+        universe, covariate, null_prob = _check_universe(universe, covariate, null_prob)
+        if restrict_universe
+            i = in(Set(geneid)).(universe)
+            universe = universe[i]
+            covariate === nothing || (covariate = covariate[i])
+            null_prob === nothing || (null_prob = null_prob[i])
+        end
+        # replicated universe entries: covariate and null_prob averaged
+        if !allunique(universe)
+            u = unique(universe)
+            covariate === nothing || (covariate = _average_by(universe, covariate, u))
+            null_prob === nothing || (null_prob = _average_by(universe, null_prob, u))
+            universe = u
+        end
     end
-    out, _, _ = _overlap(lists, setnames, universe, geneid, pathid)
+    out, _, _ = _overlap(lists, setnames, universe, geneid, pathid; covariate, null_prob)
     m = Dict(p => n for (p, n) in Iterators.reverse(collect(zip(pnid, pnname))))
     insertcols!(out, 2, :Pathway => [get(m, p, missing) for p in out.rownames])
     return out
@@ -274,18 +319,30 @@ ancestors included (org.*.eg.db's GO2ALLEGS mapping), and optionally
 `go_terms` (GO IDs, term names). The universe defaults to the annotated
 genes, and is restricted to them. Returns a DataFrame with `rownames` (GO
 IDs), `Term`, `Ont`, `N`, the DE counts and the p-values; see
-[`topGO`](@ref).
+[`topGO`](@ref). `covariate`, `null_prob` and `trend` (for a test result)
+are as for [`kegga`](@ref).
 """
 function goana(de; universe=nothing, gene_go, go_terms=nothing, null_prob=nothing, covariate=nothing)
-    _no_trend(null_prob, covariate)
     setnames, lists = _de_lists(de)
     size(gene_go, 2) < 3 && throw(ArgumentError("gene_go must have 3 columns: gene ID, GO ID and ontology"))
     geneid, goid, ont = _annotation_columns(gene_go, 3)
     keep = .!nonunique_flags(string.(geneid, ".", goid))
     geneid, goid, ont = geneid[keep], goid[keep], ont[keep]
     annotated = Set(geneid)
-    universe = universe === nothing ? unique(geneid) : filter(in(annotated), unique(string.(collect(universe))))
-    out, gid, tid = _overlap(lists, setnames, universe, geneid, goid)
+    if universe === nothing
+        universe = unique(geneid)
+        if !(null_prob === nothing && covariate === nothing)
+            @info "Ignoring covariate and null_prob because universe not set"
+            null_prob = covariate = nothing
+        end
+    else
+        universe, covariate, null_prob = _check_universe(universe, covariate, null_prob)
+        i = .!nonunique_flags(universe) .& in(annotated).(universe)    # the first of each, annotated
+        universe = universe[i]
+        covariate === nothing || (covariate = covariate[i])
+        null_prob === nothing || (null_prob = null_prob[i])
+    end
+    out, gid, tid = _overlap(lists, setnames, universe, geneid, goid; covariate, null_prob)
     first_ont = Dict{String,String}()
     for (t, o) in zip(goid, ont)
         haskey(first_ont, t) || (first_ont[t] = o)
@@ -299,6 +356,33 @@ function goana(de; universe=nothing, gene_go, go_terms=nothing, null_prob=nothin
         insertcols!(out, 2, :Term => fill(missing, nrow(out)))
     end
     return out
+end
+
+# The universe as strings, without genes whose ID, covariate or null_prob is missing
+function _check_universe(universe, covariate, null_prob)
+    u = collect(universe)
+    isempty(u) && throw(ArgumentError("No genes in universe"))
+    lu = length(u)
+    covariate === nothing || length(covariate) == lu ||
+        throw(DimensionMismatch("universe and covariate must have same length"))
+    null_prob === nothing || length(null_prob) == lu ||
+        throw(DimensionMismatch("universe and null_prob must have same length"))
+    bad(v) = v === nothing ? falses(lu) : [ismissing(x) || (x isa AbstractFloat && isnan(x)) for x in v]
+    all(ismissing, u) && throw(ArgumentError("Gene IDs are all NA"))
+    keep = .!(bad(u) .| bad(covariate) .| bad(null_prob))
+    tofloat(v) = v === nothing ? nothing : Float64.(collect(v)[keep])
+    return String[string(g) for g in u[keep]], tofloat(covariate), tofloat(null_prob)
+end
+
+# rowsum(v, group = universe, reorder = FALSE) / counts
+function _average_by(universe, v, u)
+    s = Dict{String,Float64}()
+    c = Dict{String,Int}()
+    for (g, x) in zip(universe, v)
+        s[g] = get(s, g, 0.0) + x
+        c[g] = get(c, g, 0) + 1
+    end
+    return [s[g] / c[g] for g in u]
 end
 
 # edgeR's kegga.DGELRT and goana.DGELRT: up and down DE genes at FDR
@@ -318,14 +402,28 @@ end
 
 for f in (:kegga, :goana)
     @eval function $f(res::Union{DGELRT,DGEExact}; geneid=nothing, FDR::Real=0.05, trend=false, kwargs...)
-        trend === false || throw(ArgumentError("trend needs Wallenius' noncentral hypergeometric distribution, which is not ported"))
         haskey(kwargs, :universe) && throw(ArgumentError("$($f) defines its own universe"))
+        trend === false || !haskey(kwargs, :covariate) || throw(ArgumentError("$($f) defines its own covariate"))
+        covariate = if trend === false
+            nothing
+        elseif trend === true
+            res.table.logCPM
+        elseif trend isa AbstractString
+            (res.genes !== nothing && hasproperty(res.genes, trend)) ||
+                throw(ArgumentError("Column $trend not found in genes"))
+            res.genes[!, trend]
+        else
+            length(trend) == nrow(res.table) ||
+                throw(DimensionMismatch("If trend is numeric, then length must equal the number of genes"))
+            trend
+        end
         de, universe = _de_from_test(res, geneid, FDR)
         if de === nothing
             @info "No DE genes"
             return DataFrame()
         end
-        return $f(de; universe, kwargs...)
+        covariate === nothing && return $f(de; universe, kwargs...)
+        return $f(de; universe, covariate, kwargs...)
     end
 end
 

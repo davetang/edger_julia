@@ -408,10 +408,15 @@ porting.
       `dhyper`. `goana` takes the gene-to-GO annotation as a table (limma
       reads Bioconductor's GO.db and org.*.eg.db packages). Tested against
       limma and edgeR with user-supplied pathway tables: 1e-12; `goana`
-      shares the test. Not ported: the trend correction for a covariate
-      such as gene length (`covariate`, `null.prob`, edgeR's `trend`),
-      which needs Wallenius' noncentral hypergeometric distribution
-      (BiasedUrn).
+      shares the test.
+- [x] The trend correction of `kegga` and `goana` (`covariate`,
+      `null_prob`, edgeR's `trend`): limma's `goanaTrend` and
+      `tricubeMovingAverage`, and Wallenius' noncentral hypergeometric
+      distribution, computed from Fog's integral (log-concave after
+      t = e^(-d s): Newton for the peak, Gauss-Legendre panels outward)
+      instead of porting BiasedUrn. Agrees with BiasedUrn within its
+      precision (1e-7; it returns 0 for smaller tails) and with the
+      hypergeometric distribution at odds 1 to 1e-13.
 
 ### Still open, small
 - `DGEList` from a data frame with annotation columns; `y$design` as the
@@ -464,7 +469,7 @@ porting.
 | `catchSalmon` when `meta_info.json` has no `samp_type` | fails (`ResampleType[j] <- NULL`) | `"bootstrap"` | edgeR's intent (it tests `ResampleType` instead of `Type`) |
 | `roast`, `mroast` rotations | R's `rnorm()` | Julia's random numbers (`rng`), or the deviates in `normals` | random either way; `normals` reproduces R's p-values exactly |
 | `goana` annotation | Bioconductor's GO.db and org.*.eg.db packages (`species`) | a table, `gene_go` (gene IDs, GO IDs with ancestors, ontologies), and optional `go_terms` | Julia has no such packages |
-| `goana`, `kegga` trend correction (`covariate`, `null.prob`, `trend`) | Wallenius' noncentral hypergeometric test (BiasedUrn) | not ported (`ArgumentError`) | |
+| Wallenius' noncentral hypergeometric test (`goana`, `kegga` with `covariate`, `null.prob` or `trend`) | BiasedUrn, to a precision of 1e-7; tails below it are 0 | computed from Fog's integral to near double precision | the same p-values within BiasedUrn's precision; tiny p-values are not 0 |
 | `plotMDS(method = "bcv")` | the older BCV distance, scheduled for removal | not ported (`ArgumentError`) | |
 | `plotMDS` coordinates | eigenvectors as LAPACK returns them | the same, but an axis may come out flipped | the sign LAPACK gives an eigenvector can change with last-bit rounding (different OpenBLAS kernels); tested up to sign |
 | `plotSmear` axis label for a `DGEList` | `"logFC : B-A "` (trailing space from `paste=""`) | `"logFC : B-A"` | |

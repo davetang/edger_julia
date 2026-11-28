@@ -46,7 +46,7 @@ export dispPearson, dispDeviance, cutWithMinN
 export goodTuring, goodTuringProportions, sumTechReps, thinCounts
 export DiffSpliceDGE, diffSpliceDGE, topSpliceDGE, DiffSplice, diffSplice, topSplice
 export zscoreNBinom, zscoreDGE, camera, fry, rankSumTestWithCorrelation, roast, mroast, romer, topRomer, propTrueNull
-export kegga, goana, topKEGG, topGO, getGeneKEGGLinks, getKEGGPathwayNames
+export kegga, goana, topKEGG, topGO, getGeneKEGGLinks, getKEGGPathwayNames, goanaTrend, tricubeMovingAverage
 export removeExt, readDGE, featureCounts2DGEList, model_matrix, catchSalmon, catchRSEM, splitGencodeTxNames
 export MDS, plotMDS, plotMD, plotBCV, plotQLDisp, maPlot, plotSmear, plotSpliceDGE, plotSplice
 
@@ -79,6 +79,7 @@ include("utilities.jl")
 include("splice.jl")
 include("geneset.jl")
 include("roast.jl")
+include("wallenius.jl")
 include("enrichment.jl")
 include("modelmatrix.jl")
 include("readers.jl")

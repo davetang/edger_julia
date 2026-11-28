@@ -49,9 +49,31 @@ let case = "enrichment"
         @test check_table(topKEGG(k1), r("top_kegg"); tol...)
         @test check_table(topKEGG(k1; sort="up", number=5, truncate_path=8), r("top_kegg_up"); tol...)
         @test check_table(topKEGG(k2; p_value=0.5), r("top_kegg_p"); tol...)
-        @test_throws ArgumentError kegga(lrt; gene_pathway=gp, pathway_names=pn, trend=true)
-        @test_throws ArgumentError kegga(gn[1:5]; gene_pathway=gp, pathway_names=pn, covariate=ones(600))
         @test (@test_logs (:info, "No DE genes") kegga(lrt; gene_pathway=gp, pathway_names=pn, FDR=1e-30)) == DataFrame()
+    end
+
+    # BiasedUrn computes Wallenius' distribution to a precision of 1e-7 (its
+    # default) and gives 0 for smaller tails; here it is computed to near
+    # double precision
+    biased = (rtol=1e-6, atol=1e-7)
+    @testset "Wallenius' distribution and the trend correction" begin
+        x, m1, m2, n, o = Int.(r("wx")), Int.(r("wm1")), Int.(r("wm2")), Int.(r("wn")), r("wo")
+        @test close_to_ref(exp.(E._wnc_logpmf.(x, m1, m2, n, o)), r("dwnc"); biased...)
+        @test close_to_ref(E._wnc_upper.(x, m1, m2, n, o), r("pwnc_upper"); biased...)
+        # odds 1 is the central hypergeometric distribution; probabilities sum to 1
+        @test exp(E._wnc_logpmf(3, 10, 20, 8, 1.0)) ≈ E.rdhyper(3, 10, 20, 8) rtol = 1e-13
+        @test sum(exp(E._wnc_logpmf(k, 60, 940, 50, 3.7)) for k in 0:50) ≈ 1 rtol = 1e-13
+        @test E._wnc_upper(4, 10, 20, 8, 2.5) ≈ sum(exp(E._wnc_logpmf(k, 10, 20, 8, 2.5)) for k in 4:8) rtol = 1e-13
+        @test close_to_ref(tricubeMovingAverage([0, 0, 1, 0, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 0]; span=0.4), r("tma"); rtol=1e-14)
+        glen = r("gene_length")
+        isde = EdgeR.p_adjust(lrt.table.PValue; method="BH") .< 0.05
+        @test close_to_ref(goanaTrend(isde, glen), r("goana_trend"); rtol=1e-13)
+        @test check_table(kegga(lrt; gene_pathway=gp, pathway_names=pn, trend=true), r("kegga_trend"); biased...)
+        @test check_table(kegga(lrt; gene_pathway=gp, pathway_names=pn, trend=glen), r("kegga_length"); biased...)
+        np = goanaTrend(in(Set(gn[1:30])).(gn), glen)
+        @test check_table(kegga((First=gn[1:30],); universe=gn, gene_pathway=gp, pathway_names=pn, null_prob=np),
+                          r("kegga_nullprob"); biased...)
+        @test_throws ArgumentError kegga(lrt; gene_pathway=gp, pathway_names=pn, trend=true, covariate=glen)
     end
 
     @testset "goana and topGO (the same test, GO annotation as a table)" begin
