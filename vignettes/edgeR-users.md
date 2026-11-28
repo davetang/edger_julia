@@ -617,6 +617,7 @@ same: the same DE genes in every workflow, p-values within 3e-8.
 | `DGEList(counts, group = g)` | `DGEList(counts; group=g, rownames=..., colnames=...)` |
 | `readDGE(files, columns = c(1, 2))` | `readDGE(files; columns=(1, 2), header=false)` |
 | `featureCounts2DGEList(fc)` | `featureCounts2DGEList("counts.txt")` (reads featureCounts' output file) |
+| `catchSalmon(sample.dirs = dirs)`, `catchRSEM(parent.dir = d)` | `catchSalmon(; sample_dirs=dirs)`, `catchRSEM(; parent_dir=d)` |
 | `model.matrix(~batch + group, data = samples)` | `model_matrix("~batch + group", samples)` |
 | `filterByExpr(y, design)` | `filterByExpr(y; design)` |
 | `y[keep, , keep.lib.sizes = FALSE]` | `getindex(y, keep, :; keep_lib_sizes=false)` |
@@ -658,7 +659,7 @@ Different by design (all listed, with reasons, in
 - Plot functions return values instead of drawing.
 
 Not ported yet: `roast`, `mroast` and
-`romer` (use `fry`), `goana` and `kegga`, the Salmon and kallisto readers,
+`romer` (use `fry`), `goana` and `kegga`, the kallisto and oarfish readers,
 the binomial QL functions (`binQLFit` and friends), and
 SummarizedExperiment and Seurat conversion.
 

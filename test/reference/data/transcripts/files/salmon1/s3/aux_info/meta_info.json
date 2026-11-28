@@ -1,0 +1,7 @@
+{
+    "salmon_version": "1.10.3",
+    "samp_type": "gibbs",
+    "num_bootstraps": 15,
+    "num_targets": 6,
+    "num_processed": 1000000
+}

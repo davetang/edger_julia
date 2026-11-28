@@ -1,0 +1,6 @@
+# kind=table types=double,double,double,double nrow=4
+Length	AveEffLen	Max2MinEffLen	Overdispersion
+900	750.49999999999977	1	NA
+1500	1320.2000000000003	1	NA
+300	160.75000000000006	1	NA
+2200	2030	1	NA

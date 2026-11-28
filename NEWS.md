@@ -11,7 +11,9 @@ standard differential expression workflows.
 - Data and normalisation: `DGEList` (with edgeR 5.0's `offset_prior`),
   `cpm`, `rpkm`, `aveLogCPM`, `normLibSizes` (TMM, TMMwsp, RLE, upper
   quartile; `renormalize_offset`), `filterByExpr`,
-  `readDGE`, `featureCounts2DGEList` (from featureCounts' output file).
+  `readDGE`, `featureCounts2DGEList` (from featureCounts' output file),
+  `catchSalmon` and `catchRSEM` (transcript counts, overdispersion from
+  bootstrap or Gibbs samples, `offset_prior` from effective lengths).
 - Dispersions: `estimateDisp` (GLM and classic, `robust`), the older
   `estimateGLMCommonDisp`, `estimateGLMTrendedDisp`,
   `estimateGLMTagwiseDisp`, `estimateGLMRobustDisp`, `estimateCommonDisp`,

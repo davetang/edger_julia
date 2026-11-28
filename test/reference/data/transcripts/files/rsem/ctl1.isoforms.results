@@ -1,0 +1,6 @@
+transcript_id	gene_id	length	effective_length	expected_count	TPM	FPKM	IsoPct	posterior_mean_count	posterior_standard_deviation_of_count	pme_TPM	pme_FPKM	IsoPct_from_pme_TPM
+T1	G1	900	899	163.1	1	1	20	154.82	10.56	1	1	20
+T2	G1	1500	1494.73	24.51	1	1	20	24.79	6.58	1	1	20
+T3	G2	300	277.37	41.47	1	1	20	45.55	8.08	1	1	20
+T4	G3	2200	2193.65	99.4	1	1	20	100.77	8.38	1	1	20
+T5	G3	50	25.49	98.68	1	1	20	99	8.76	1	1	20

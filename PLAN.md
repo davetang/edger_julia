@@ -312,8 +312,18 @@ porting.
       tested by running R's functions with `plot`, `points`, ... replaced
       by recorders. Agreement: about 1e-14 (MDS axes up to sign), 2e-8 for
       `plotQLDisp` downstream of `glmQLFit`'s own dispersion.
-- [ ] Later, only if wanted: Salmon/kallisto/oarfish readers (JSON, gzip,
-      HDF5: package extensions), drawing the plots (Makie extension)
+- [x] Transcript quantifications (after v0.1): `catchSalmon` and
+      `catchRSEM`, with overdispersion from Salmon's bootstrap or Gibbs
+      samples and RSEM's Gibbs posteriors, `offset_prior` from the
+      effective lengths, and `splitGencodeTxNames`. No new dependencies: a
+      small JSON reader for `meta_info.json` and zlib (`Zlib_jll`, part of
+      Julia) for `bootstraps.gz`. Tested against edgeR on Salmon and RSEM
+      output that the R script writes (edgeR's readr is replaced there by
+      a stand-in `read_tsv`; readr's compiled dependencies are not in the
+      reference environment): 1e-12.
+- [ ] Later, only if wanted: kallisto and oarfish readers (HDF5 and
+      Parquet: package extensions), the gene-level `catch*Gene` readers,
+      drawing the plots (Makie extension)
 - [ ] Out of scope unless needed: `processAmplicons`, Seurat and
       SummarizedExperiment interop, `goana`/`kegga`
 
@@ -425,6 +435,8 @@ porting.
 | `model_matrix` factor levels for strings | sorted in the session's locale | sorted by code point | as for `group` levels; give a categorical vector to set the order |
 | TMM (`normLibSizes`) with `offset.prior` and all-zero genes | the genes are removed from the counts but not from the library-size matrix, so rows are misaligned | removed from both | edgeR's intent; with no all-zero genes the results are the same |
 | `normLibSizes(renormalize.offset = TRUE)` | converts the offset to `offset.prior` but keeps the offset, which still takes precedence in `getOffset`, so the new factors are not used | drops the offset | the documented intent |
+| `catchSalmon`, `catchRSEM` results | extra components of the `DGEList` (`y$overdispersion.prior`, `y$resample.type`, `y$divided.counts`, `y$other$effective.length`) | `y.other["overdispersion_prior"]`, `["resample_type"]`, `["divided_counts"]`, `["effective_length"]` | a Julia `DGEList` has fixed fields, plus `other` for such components |
+| `catchSalmon` when `meta_info.json` has no `samp_type` | fails (`ResampleType[j] <- NULL`) | `"bootstrap"` | edgeR's intent (it tests `ResampleType` instead of `Type`) |
 | `plotMDS(method = "bcv")` | the older BCV distance, scheduled for removal | not ported (`ArgumentError`) | |
 | `plotMDS` coordinates | eigenvectors as LAPACK returns them | the same, but an axis may come out flipped | the sign LAPACK gives an eigenvector can change with last-bit rounding (different OpenBLAS kernels); tested up to sign |
 | `plotSmear` axis label for a `DGEList` | `"logFC : B-A "` (trailing space from `paste=""`) | `"logFC : B-A"` | |
@@ -455,6 +467,10 @@ Worth reporting to the edgeR maintainers:
 - `sumTechReps.DGEList` with both `offset` and `offset.prior` warns that the
   latter "will be ignored", then averages it anyway. The port does the
   same.
+- `catchSalmon`: `if(is.null(ResampleType)) Type <- "bootstrap"` tests the
+  wrong variable (`ResampleType` is never NULL), so a `meta_info.json`
+  without `samp_type` stops with "replacement has length zero" instead of
+  defaulting to bootstrap samples.
 - `DGEList.default`: `abs(sum(log(norm.factors)) > 1e-6)` takes `abs()` of
   the comparison, so factors whose product is below one never warn.
 - `estimateDisp.default` with `trend.method = "none"`: `m0` is built with

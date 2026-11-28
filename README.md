@@ -87,7 +87,9 @@ does not copy) are listed in [PLAN.md](PLAN.md#deviations-from-edger).
 - Data and normalisation: `DGEList` (with `offset_prior`, new in edgeR
   5.0), `cpm`, `rpkm`, `aveLogCPM`,
   `normLibSizes` (TMM, TMMwsp, RLE, upper quartile), `filterByExpr`,
-  `readDGE`, `featureCounts2DGEList` (from featureCounts' output file)
+  `readDGE`, `featureCounts2DGEList` (from featureCounts' output file),
+  `catchSalmon` and `catchRSEM` (transcript counts with overdispersion from
+  bootstrap or Gibbs samples)
 - Dispersions: `estimateDisp` (with or without a design, `robust`), and the
   older `estimateGLMCommonDisp`/`TrendedDisp`/`TagwiseDisp`/`RobustDisp`,
   `estimateCommonDisp`, `estimateTagwiseDisp`
@@ -103,7 +105,7 @@ does not copy) are listed in [PLAN.md](PLAN.md#deviations-from-edger).
   plotting package.
 
 Not ported (yet): `roast`/`mroast`/`romer` (use `fry`),
-`goana`/`kegga`, the Salmon and kallisto readers, the binomial QL
+`goana`/`kegga`, the kallisto and oarfish readers, the binomial QL
 functions, and SummarizedExperiment/Seurat conversion.
 
 ## Performance

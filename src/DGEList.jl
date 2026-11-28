@@ -28,6 +28,8 @@ Fields (R component names with `.` replaced by `_`):
   normalization on the log scale (row means zero), such as from effective
   transcript lengths, independent of the library sizes and added to their
   logs: see [`getOffset`](@ref). Set it with `y.offset_prior = M`.
+- `other`: a `Dict` of further components, as edgeR keeps in `y\$other` or at
+  the top level of the list (for example from [`catchSalmon`](@ref)).
 
 Functions that "modify" a `DGEList` (for example [`normLibSizes`](@ref))
 return a new object. It shares the count matrix with the original, so treat
@@ -52,6 +54,7 @@ mutable struct DGEList{T<:Real}
     pseudo_counts::Union{Nothing,Matrix{Float64}}
     pseudo_lib_size::Union{Nothing,Float64}
     offset_prior::Union{Nothing,Matrix{Float64}}
+    other::Dict{String,Any}
 end
 
 """
@@ -142,7 +145,7 @@ function DGEList(counts::AbstractMatrix{T}; lib_size=nothing, norm_factors=nothi
 
     y = DGEList{T}(Matrix{T}(counts), sam, gen, rn, cn,
                    nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing,
-                   nothing, nothing, nothing)
+                   nothing, nothing, nothing, Dict{String,Any}())
 
     if remove_zeros
         allzero = [all(iszero, view(counts, i, :)) for i in 1:ntags]
@@ -162,7 +165,7 @@ function Base.copy(y::DGEList{T}) where {T}
                       y.rownames, y.colnames, y.offset, y.weights, y.AveLogCPM,
                       y.common_dispersion, y.trended_dispersion, y.tagwise_dispersion,
                       y.trend_method, y.prior_df, y.prior_n, y.span, y.pseudo_counts, y.pseudo_lib_size,
-                      y.offset_prior)
+                      y.offset_prior, copy(y.other))
 end
 
 Base.show(io::IO, y::DGEList) = print(io, "DGEList(", size(y, 1), " genes × ", size(y, 2), " samples)")
@@ -175,6 +178,7 @@ function Base.show(io::IO, ::MIME"text/plain", y::DGEList)
     extras = [name for name in (:genes, :offset, :weights, :AveLogCPM, :common_dispersion,
                                 :trended_dispersion, :tagwise_dispersion, :prior_df, :pseudo_counts, :offset_prior)
               if getfield(y, name) !== nothing]
+    isempty(y.other) || push!(extras, Symbol("other: " * join(sort(collect(keys(y.other))), ", ")))
     isempty(extras) || print(io, "\nalso: ", join(extras, ", "))
 end
 
@@ -224,7 +228,8 @@ function Base.getindex(y::DGEList{T}, i, j; keep_lib_sizes::Bool=true) where {T}
                       _take(y.AveLogCPM, ri), y.common_dispersion,
                       _take(y.trended_dispersion, ri), _take(y.tagwise_dispersion, ri),
                       y.trend_method, _take(y.prior_df, ri), _take(y.prior_n, ri), y.span,
-                      _take(y.pseudo_counts, ri, cj), y.pseudo_lib_size, _take(y.offset_prior, ri, cj))
+                      _take(y.pseudo_counts, ri, cj), y.pseudo_lib_size, _take(y.offset_prior, ri, cj),
+                      copy(y.other))
 end
 
 """

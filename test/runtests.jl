@@ -66,6 +66,9 @@ using .RefTools
     @testset "file readers" begin
         include("test_readers.jl")
     end
+    @testset "transcript quantifications" begin
+        include("test_transcripts.jl")
+    end
     @testset "plot values" begin
         include("test_plots.jl")
     end

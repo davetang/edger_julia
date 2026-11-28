@@ -11,6 +11,7 @@ Logging = "56ddb016-857b-54e1-b83d-db4d58db5568"
 PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"
+Zlib_jll = "83775a58-1f1d-513f-b197-d71354ab007a"
 
 [compat]
 CategoricalArrays = "1.1"
@@ -23,6 +24,7 @@ Random = "1"
 SpecialFunctions = "2"
 TOML = "1"
 Test = "1"
+Zlib_jll = "1"
 julia = "1.10"
 
 [extras]
