@@ -57,6 +57,9 @@ using .RefTools
     @testset "gene set tests" begin
         include("test_geneset.jl")
     end
+    @testset "offset_prior" begin
+        include("test_offsetprior.jl")
+    end
     @testset "model_matrix" begin
         include("test_modelmatrix.jl")
     end

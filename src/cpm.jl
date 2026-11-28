@@ -82,12 +82,14 @@ end
 
 """
     cpm(y::DGEList; normalized_lib_sizes=true, log=false, prior_count=2)
-    cpm(counts; lib_size=nothing, offset=nothing, log=false, prior_count=2)
+    cpm(counts; lib_size=nothing, offset=nothing, offset_prior=nothing, log=false, prior_count=2)
 
 Counts per million. Library sizes default to `lib_size .* norm_factors` for a
 `DGEList` (just `lib_size` if `normalized_lib_sizes` is false) and to the
-column sums for a matrix. An `offset` (log library sizes; a vector per sample
-or a matrix) takes precedence over library sizes, as does `y.offset`.
+column sums for a matrix. An `offset_prior` matrix (`y.offset_prior` for a
+`DGEList`) is added to the log library sizes, giving observation-specific
+library sizes. An `offset` (log library sizes; a vector per sample or a
+matrix) takes precedence over both, as does `y.offset`.
 
 With `log = true`, returns log2-CPM after adding `prior_count` (scaled by
 each library's size relative to the average) to every count, and twice that
@@ -99,10 +101,11 @@ function cpm(y::DGEList; normalized_lib_sizes::Bool=true, log::Bool=false, prior
         return cpm(y.counts; offset=y.offset, log, prior_count)
     lib_size = y.samples.lib_size
     normalized_lib_sizes && (lib_size = lib_size .* y.samples.norm_factors)
-    return cpm(y.counts; lib_size, log, prior_count)
+    return cpm(y.counts; lib_size, offset_prior=y.offset_prior, log, prior_count)
 end
 
-function cpm(y::AbstractMatrix{<:Real}; lib_size=nothing, offset=nothing, log::Bool=false, prior_count=2)
+function cpm(y::AbstractMatrix{<:Real}; lib_size=nothing, offset=nothing, offset_prior=nothing, log::Bool=false,
+             prior_count=2)
     isempty(y) && return Matrix{Float64}(y)
     ymin = minimum(y)
     isnan(ymin) && throw(ArgumentError("NA counts not allowed"))
@@ -111,6 +114,10 @@ function cpm(y::AbstractMatrix{<:Real}; lib_size=nothing, offset=nothing, log::B
 
     if offset === nothing
         lib_size === nothing && (lib_size = colsums(y))
+        if offset_prior !== nothing
+            size(offset_prior) == size(y) || throw(DimensionMismatch("counts and offset_prior must have equal dimensions."))
+            lib_size = exp.(Base.log.(collect(lib_size))' .+ offset_prior)
+        end
     else
         if offset isa AbstractMatrix
             size(offset) == size(y) || throw(DimensionMismatch("counts and offset must have equal dimensions"))
@@ -118,6 +125,7 @@ function cpm(y::AbstractMatrix{<:Real}; lib_size=nothing, offset=nothing, log::B
             length(offset) == nc || throw(DimensionMismatch("if offset is a vector, its length must be the number of samples"))
         end
         lib_size === nothing || @warn "lib_size is ignored in the presence of offset"
+        offset_prior === nothing || @warn "offset_prior is ignored in the presence of offset"
         lib_size = exp.(offset)
     end
     minlib = minimum(lib_size)
@@ -147,7 +155,7 @@ end
 
 """
     rpkm(y::DGEList; gene_length=nothing, normalized_lib_sizes=true, log=false, prior_count=2)
-    rpkm(counts; gene_length, lib_size=nothing, offset=nothing, log=false, prior_count=2)
+    rpkm(counts; gene_length, lib_size=nothing, offset=nothing, offset_prior=nothing, log=false, prior_count=2)
 
 Reads per kilobase per million: [`cpm`](@ref) divided by gene length in kb.
 For a `DGEList`, `gene_length` can be a vector, the name of a column of
@@ -166,11 +174,12 @@ function rpkm(y::DGEList; gene_length=nothing, normalized_lib_sizes::Bool=true, 
     elseif normalized_lib_sizes
         lib_size = lib_size .* y.samples.norm_factors
     end
-    return rpkm(y.counts; gene_length, lib_size, offset=y.offset, log, prior_count)
+    return rpkm(y.counts; gene_length, lib_size, offset=y.offset, offset_prior=y.offset_prior, log, prior_count)
 end
 
-function rpkm(y::AbstractMatrix{<:Real}; gene_length, lib_size=nothing, offset=nothing, log::Bool=false, prior_count=2)
-    out = cpm(y; lib_size, offset, log, prior_count)
+function rpkm(y::AbstractMatrix{<:Real}; gene_length, lib_size=nothing, offset=nothing, offset_prior=nothing,
+              log::Bool=false, prior_count=2)
+    out = cpm(y; lib_size, offset, offset_prior, log, prior_count)
     length(gene_length) == size(y, 1) || throw(DimensionMismatch("gene_length must have one value per gene"))
     kb = gene_length ./ 1000
     return log ? out .- Base.log2.(kb) : out ./ kb

@@ -130,7 +130,8 @@ end
 Sum technical replicates (edgeR's `sumTechReps`): columns with the same
 `ID` are added together, in order of first appearance. For a `DGEList`,
 library sizes are summed, normalization factors averaged geometrically,
-offsets summed on the unlogged scale, dispersions and weights removed, and
+offsets summed on the unlogged scale, prior offsets (`offset_prior`)
+averaged, dispersions and weights removed, and
 the sample names become the IDs. For a matrix, returns
 `(counts, ids)`.
 """
@@ -158,7 +159,11 @@ function sumTechReps(y::DGEList; ID=y.colnames)
     z.samples.norm_factors = exp.(vec(_sum_by_id(reshape(log.(y.samples.norm_factors), 1, :), ID)[1]) ./ n)
     if y.offset !== nothing
         z.offset = log.(_sum_by_id(exp.(y.offset), ID)[1])
+        y.offset_prior === nothing || @warn "Object has both offset and offset_prior. Latter will be ignored."
     end
+    # average the prior offsets of the replicates (edgeR does this even when
+    # it says offset_prior will be ignored)
+    y.offset_prior === nothing || (z.offset_prior = _sum_by_id(y.offset_prior, ID)[1] ./ n')
     z.colnames = string.(ids)
     z.pseudo_counts = nothing
     return z

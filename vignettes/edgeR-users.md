@@ -657,7 +657,7 @@ Different by design (all listed, with reasons, in
 - Missing numbers are `NaN`.
 - Plot functions return values instead of drawing.
 
-Not ported yet: `offset.prior` (new in edgeR 5.0), `roast`, `mroast` and
+Not ported yet: `roast`, `mroast` and
 `romer` (use `fry`), `goana` and `kegga`, the Salmon and kallisto readers,
 the binomial QL functions (`binQLFit` and friends), and
 SummarizedExperiment and Seurat conversion.

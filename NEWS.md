@@ -8,8 +8,9 @@ standard differential expression workflows.
 - Designs: `model_matrix`, R's `model.matrix` for formulas given as
   strings (factors, covariates, interactions, nested terms, no intercept),
   with R's columns and names.
-- Data and normalisation: `DGEList`, `cpm`, `rpkm`, `aveLogCPM`,
-  `normLibSizes` (TMM, TMMwsp, RLE, upper quartile), `filterByExpr`,
+- Data and normalisation: `DGEList` (with edgeR 5.0's `offset_prior`),
+  `cpm`, `rpkm`, `aveLogCPM`, `normLibSizes` (TMM, TMMwsp, RLE, upper
+  quartile; `renormalize_offset`), `filterByExpr`,
   `readDGE`, `featureCounts2DGEList` (from featureCounts' output file).
 - Dispersions: `estimateDisp` (GLM and classic, `robust`), the older
   `estimateGLMCommonDisp`, `estimateGLMTrendedDisp`,

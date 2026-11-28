@@ -5,22 +5,26 @@
 # normLibSizes.default created 22 Oct 2009, last modified 1 Nov 2026;
 # TMMwsp by Gordon Smyth, created 19 Sep 2018, last modified 9 Jun 2020.
 #
-# Not yet ported: the `offset.prior` support added to edgeR on 1 Nov 2026.
-#
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 const NORM_METHODS = ("TMM", "TMMwsp", "RLE", "upperquartile", "none")
 
 """
     normLibSizes(y::DGEList; method="TMM", refColumn=nothing, logratioTrim=0.3,
-                 sumTrim=0.05, doWeighting=true, Acutoff=-1e10, p=0.75)
-    normLibSizes(counts; lib_size=nothing, <same keywords>)
+                 sumTrim=0.05, doWeighting=true, Acutoff=-1e10, p=0.75, renormalize_offset=false)
+    normLibSizes(counts; lib_size=nothing, offset_prior=nothing, <same keywords>)
 
 Normalization factors that scale the library sizes so that most genes are
 not differentially expressed between samples. For a `DGEList`, returns a copy
-with `samples.norm_factors` set (or `y` unchanged, with a message, if it has
-an offset matrix). For a count matrix, returns the factors, which multiply to
-one.
+with `samples.norm_factors` set. If it has an offset matrix, `y` is returned
+unchanged (with a message), unless `renormalize_offset = true`: then the
+offset is turned into an `offset_prior` relative to the library sizes and
+the library sizes are normalized. For a count matrix, returns the factors,
+which multiply to one.
+
+An `offset_prior` (`y.offset_prior`), observation-specific normalization
+such as from transcript lengths, is combined with the library sizes by TMM;
+the other methods ignore it.
 
 Methods:
 - `"TMM"`: trimmed mean of M-values against a reference sample (the one
@@ -33,17 +37,28 @@ Methods:
 - `"upperquartile"`: scale by the `p` quantile of each sample.
 - `"none"`: all factors one.
 """
-function normLibSizes(object::DGEList; kwargs...)
-    if object.offset !== nothing
-        @info "Data object contains offset matrix so skipping library size normalization"
-        return object
-    end
+function normLibSizes(object::DGEList; renormalize_offset::Bool=false, kwargs...)
     out = copy(object)
-    out.samples.norm_factors = normLibSizes(object.counts; lib_size=object.samples.lib_size, kwargs...)
+    if object.offset !== nothing
+        object.offset_prior === nothing ||
+            throw(ArgumentError("Object contains both offset and offset_prior matrices."))
+        if !renormalize_offset
+            @info "Data object contains offset matrix so skipping library size normalization"
+            return object
+        end
+        @info "Converting offset matrix to offset_prior with normalized library sizes"
+        out.offset_prior = Matrix{Float64}(expand(object.offset, size(object)...; byrow=true)) .-
+                           log.(object.samples.lib_size)'
+        # edgeR keeps the offset too, which then takes precedence (getOffset)
+        # and hides the new normalization: drop it
+        out.offset = nothing
+    end
+    out.samples.norm_factors = normLibSizes(object.counts; lib_size=object.samples.lib_size,
+                                            offset_prior=out.offset_prior, kwargs...)
     return out
 end
 
-function normLibSizes(object::AbstractMatrix{<:Real}; lib_size=nothing, method="TMM",
+function normLibSizes(object::AbstractMatrix{<:Real}; lib_size=nothing, offset_prior=nothing, method="TMM",
                       refColumn=nothing, logratioTrim::Real=0.3, sumTrim::Real=0.05,
                       doWeighting::Bool=true, Acutoff::Real=-1e10, p::Real=0.75)
     x = object
@@ -73,22 +88,40 @@ function normLibSizes(object::AbstractMatrix{<:Real}; lib_size=nothing, method="
     end
     method in NORM_METHODS || throw(ArgumentError("method must be one of $(join(NORM_METHODS, ", "))"))
 
-    # Remove genes with no counts
+    # Combine offset_prior with the library sizes: one per observation
+    lsm = nothing
+    if offset_prior !== nothing
+        size(offset_prior) == size(x) ||
+            throw(ArgumentError("data object and offset_prior are not of same dimensions"))
+        lsm = exp.(offset_prior .+ log.(lib_size)')
+        method == "TMM" || @info "ignoring offset_prior for $method method"
+    end
+
+    # Remove genes with no counts (from lsm too, which edgeR does not do)
     nonzero = [any(>(0), view(x, i, :)) for i in axes(x, 1)]
-    all(nonzero) || (x = x[nonzero, :])
+    if !all(nonzero)
+        x = x[nonzero, :]
+        lsm === nothing || (lsm = lsm[nonzero, :])
+    end
 
     # Degenerate cases
     (size(x, 1) == 0 || nsamples == 1) && (method = "none")
 
     f = if method == "TMM"
         if refColumn === nothing
-            f75 = [rquantile(view(x, :, i), 0.75) / lib_size[i] for i in 1:nsamples]
+            f75 = lsm === nothing ? [rquantile(view(x, :, i), 0.75) / lib_size[i] for i in 1:nsamples] :
+                  [rquantile(view(x, :, i) ./ view(lsm, :, i), 0.75) for i in 1:nsamples]
             refColumn = rmedian(f75) < 1e-20 ? argmax(colsums(sqrt.(x))) :
                         argmin(abs.(f75 .- rmean(f75)))
         end
         ref = view(x, :, refColumn)
-        [calc_factor_tmm(view(x, :, i), ref, lib_size[i], lib_size[refColumn];
-                         logratioTrim, sumTrim, doWeighting, Acutoff) for i in 1:nsamples]
+        if lsm === nothing
+            [calc_factor_tmm(view(x, :, i), ref, lib_size[i], lib_size[refColumn];
+                             logratioTrim, sumTrim, doWeighting, Acutoff) for i in 1:nsamples]
+        else
+            [calc_factor_tmm(view(x, :, i), ref, view(lsm, :, i), view(lsm, :, refColumn);
+                             logratioTrim, sumTrim, doWeighting, Acutoff) for i in 1:nsamples]
+        end
     elseif method == "TMMwsp"
         refColumn === nothing && (refColumn = argmax(colsums(sqrt.(x))))
         ref = view(x, :, refColumn)
@@ -131,7 +164,7 @@ end
 sum_narm(x) = rsum(v for v in x if !isnan(v))
 
 """TMM factor between an observed and a reference library (.calcFactorTMM)."""
-function calc_factor_tmm(obs, ref, nO::Real, nR::Real; logratioTrim::Real=0.3, sumTrim::Real=0.05,
+function calc_factor_tmm(obs, ref, nO, nR; logratioTrim::Real=0.3, sumTrim::Real=0.05,
                          doWeighting::Bool=true, Acutoff::Real=-1e10)
     obs = Float64.(obs)
     ref = Float64.(ref)

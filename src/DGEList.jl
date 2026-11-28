@@ -24,6 +24,10 @@ Fields (R component names with `.` replaced by `_`):
   [`estimateDisp`](@ref))
 - `pseudo_counts`, `pseudo_lib_size`: counts equalized to a common library
   size, from [`equalizeLibSizes`](@ref) (and [`estimateCommonDisp`](@ref))
+- `offset_prior`: a genes × samples matrix of observation-specific
+  normalization on the log scale (row means zero), such as from effective
+  transcript lengths, independent of the library sizes and added to their
+  logs: see [`getOffset`](@ref). Set it with `y.offset_prior = M`.
 
 Functions that "modify" a `DGEList` (for example [`normLibSizes`](@ref))
 return a new object. It shares the count matrix with the original, so treat
@@ -47,6 +51,7 @@ mutable struct DGEList{T<:Real}
     span::Union{Nothing,Float64}
     pseudo_counts::Union{Nothing,Matrix{Float64}}
     pseudo_lib_size::Union{Nothing,Float64}
+    offset_prior::Union{Nothing,Matrix{Float64}}
 end
 
 """
@@ -137,7 +142,7 @@ function DGEList(counts::AbstractMatrix{T}; lib_size=nothing, norm_factors=nothi
 
     y = DGEList{T}(Matrix{T}(counts), sam, gen, rn, cn,
                    nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing,
-                   nothing, nothing)
+                   nothing, nothing, nothing)
 
     if remove_zeros
         allzero = [all(iszero, view(counts, i, :)) for i in 1:ntags]
@@ -156,7 +161,8 @@ function Base.copy(y::DGEList{T}) where {T}
     return DGEList{T}(y.counts, copy(y.samples), y.genes === nothing ? nothing : copy(y.genes),
                       y.rownames, y.colnames, y.offset, y.weights, y.AveLogCPM,
                       y.common_dispersion, y.trended_dispersion, y.tagwise_dispersion,
-                      y.trend_method, y.prior_df, y.prior_n, y.span, y.pseudo_counts, y.pseudo_lib_size)
+                      y.trend_method, y.prior_df, y.prior_n, y.span, y.pseudo_counts, y.pseudo_lib_size,
+                      y.offset_prior)
 end
 
 Base.show(io::IO, y::DGEList) = print(io, "DGEList(", size(y, 1), " genes × ", size(y, 2), " samples)")
@@ -167,7 +173,7 @@ function Base.show(io::IO, ::MIME"text/plain", y::DGEList)
     show(io, MIME("text/plain"), hcat(DataFrame(sample=y.colnames), y.samples);
          summary=false, eltypes=false, show_row_number=false)
     extras = [name for name in (:genes, :offset, :weights, :AveLogCPM, :common_dispersion,
-                                :trended_dispersion, :tagwise_dispersion, :prior_df, :pseudo_counts)
+                                :trended_dispersion, :tagwise_dispersion, :prior_df, :pseudo_counts, :offset_prior)
               if getfield(y, name) !== nothing]
     isempty(extras) || print(io, "\nalso: ", join(extras, ", "))
 end
@@ -218,18 +224,21 @@ function Base.getindex(y::DGEList{T}, i, j; keep_lib_sizes::Bool=true) where {T}
                       _take(y.AveLogCPM, ri), y.common_dispersion,
                       _take(y.trended_dispersion, ri), _take(y.tagwise_dispersion, ri),
                       y.trend_method, _take(y.prior_df, ri), _take(y.prior_n, ri), y.span,
-                      _take(y.pseudo_counts, ri, cj), y.pseudo_lib_size)
+                      _take(y.pseudo_counts, ri, cj), y.pseudo_lib_size, _take(y.offset_prior, ri, cj))
 end
 
 """
     getOffset(y::DGEList)
 
-The offset used in model fitting: `y.offset` if set, otherwise
-`log.(lib_size .* norm_factors)` (one value per sample).
+The offset used in model fitting (edgeR's `getOffset`): `y.offset` if set,
+otherwise `log.(lib_size .* norm_factors)`, one value per sample, plus
+`y.offset_prior` if set (then a genes × samples matrix).
 """
 function getOffset(y::DGEList)
     y.offset === nothing || return y.offset
-    return log.(y.samples.lib_size .* y.samples.norm_factors)
+    loglib = log.(y.samples.lib_size .* y.samples.norm_factors)
+    y.offset_prior === nothing && return loglib
+    return y.offset_prior .+ loglib'
 end
 
 """

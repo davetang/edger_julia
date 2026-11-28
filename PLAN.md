@@ -162,9 +162,9 @@ porting.
 - [x] `filterByExpr`, including the presets added in edgeR 5.0
 - Agreement with R: mostly bit-identical; the largest relative difference is
   7e-16 (RLE factors).
-- Not yet ported: `offset.prior` (new in edgeR 5.0, in `getOffset`, `cpm`,
-  `rpkm` and `normLibSizes`); `DGEList` from a data frame with annotation
-  columns; `y$design` as a source of the design in `filterByExpr`.
+- Not yet ported: `DGEList` from a data frame with annotation columns;
+  `y$design` as a source of the design in `filterByExpr`. (`offset.prior`
+  followed later, with the work after v0.1.)
 
 ### Phase 2: negative binomial GLM core (done)
 - [x] `nbinomDeviance`, `nbinomUnitDeviance` (`compute_nbdev.c`)
@@ -370,9 +370,15 @@ porting.
       formulas: identical names and values. Not supported: ordered factors
       (polynomial contrasts), `^`, `.`, functions other than `factor`.
 
+- [x] `offset_prior` (new in edgeR 5.0): observation-specific
+      normalization added to the log library sizes, in `getOffset` (so
+      every GLM and dispersion function), `cpm`, `rpkm`, TMM in
+      `normLibSizes` (with `renormalize_offset`), `sumTechReps` and
+      subsetting. Tested against edgeR on the QL data with a simulated prior
+      offset: factors, offsets and CPM to 1e-12, dispersions and tests as
+      without it.
+
 ### Still open, small
-- `offset.prior` (new in edgeR 5.0: `getOffset`, `cpm`, `rpkm`,
-  `normLibSizes`)
 - `DGEList` from a data frame with annotation columns; `y$design` as the
   default design in `filterByExpr`; `glmFit` on a `DGEGLM`'s `prior.df`
 
@@ -417,6 +423,8 @@ porting.
 | Plot functions (`plotMDS`, `plotMD`, `plotBCV`, `plotQLDisp`, `plotSmear`, `plotSpliceDGE`, `plotSplice`) | draw the plot (`plotMDS` returns an `MDS` when `plot = FALSE`) | return what would be drawn, as named tuples (an `MDS` for `plotMDS`) | drawing needs a plotting package; a Makie extension can draw these |
 | Design formulas | formula objects, `model.matrix()` | `model_matrix("~ a + b", data)`, the formula as a string | Julia has no R formulas; StatsModels.jl's `@formula` codes and names columns differently from R |
 | `model_matrix` factor levels for strings | sorted in the session's locale | sorted by code point | as for `group` levels; give a categorical vector to set the order |
+| TMM (`normLibSizes`) with `offset.prior` and all-zero genes | the genes are removed from the counts but not from the library-size matrix, so rows are misaligned | removed from both | edgeR's intent; with no all-zero genes the results are the same |
+| `normLibSizes(renormalize.offset = TRUE)` | converts the offset to `offset.prior` but keeps the offset, which still takes precedence in `getOffset`, so the new factors are not used | drops the offset | the documented intent |
 | `plotMDS(method = "bcv")` | the older BCV distance, scheduled for removal | not ported (`ArgumentError`) | |
 | `plotMDS` coordinates | eigenvectors as LAPACK returns them | the same, but an axis may come out flipped | the sign LAPACK gives an eigenvector can change with last-bit rounding (different OpenBLAS kernels); tested up to sign |
 | `plotSmear` axis label for a `DGEList` | `"logFC : B-A "` (trailing space from `paste=""`) | `"logFC : B-A"` | |
@@ -436,6 +444,17 @@ Worth reporting to the edgeR maintainers:
 - `normLibSizes.default` with `offset.prior`: all-zero rows are removed from
   `x` but not from `lib.size.matrix`, so later rows are misaligned (R warns
   "longer object length is not a multiple of shorter object length").
+- `normLibSizes.DGEList(renormalize.offset = TRUE)` adds `offset.prior` but
+  leaves `offset` in place; `getOffset` returns the offset first, so the new
+  normalization factors are not used downstream (the documentation says
+  the offset is converted).
+- `cpm` documentation: "an ordinary offset matrix ... will be row-mean
+  corrected and treated as a prior offset matrix", but `cpm.default` uses
+  `exp(offset)` as the library sizes, uncorrected. The port follows the
+  code.
+- `sumTechReps.DGEList` with both `offset` and `offset.prior` warns that the
+  latter "will be ignored", then averages it anyway. The port does the
+  same.
 - `DGEList.default`: `abs(sum(log(norm.factors)) > 1e-6)` takes `abs()` of
   the comparison, so factors whose product is below one never warn.
 - `estimateDisp.default` with `trend.method = "none"`: `m0` is built with

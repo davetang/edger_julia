@@ -84,7 +84,8 @@ does not copy) are listed in [PLAN.md](PLAN.md#deviations-from-edger).
 ## What is ported
 
 - Designs: `model_matrix` (R's `model.matrix`, formulas as strings)
-- Data and normalisation: `DGEList`, `cpm`, `rpkm`, `aveLogCPM`,
+- Data and normalisation: `DGEList` (with `offset_prior`, new in edgeR
+  5.0), `cpm`, `rpkm`, `aveLogCPM`,
   `normLibSizes` (TMM, TMMwsp, RLE, upper quartile), `filterByExpr`,
   `readDGE`, `featureCounts2DGEList` (from featureCounts' output file)
 - Dispersions: `estimateDisp` (with or without a design, `robust`), and the
@@ -101,7 +102,7 @@ does not copy) are listed in [PLAN.md](PLAN.md#deviations-from-edger).
   `plotSpliceDGE`, `plotSplice`. They return what R would draw, for any
   plotting package.
 
-Not ported (yet): `offset.prior`, `roast`/`mroast`/`romer` (use `fry`),
+Not ported (yet): `roast`/`mroast`/`romer` (use `fry`),
 `goana`/`kegga`, the Salmon and kallisto readers, the binomial QL
 functions, and SummarizedExperiment/Seurat conversion.
 
