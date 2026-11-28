@@ -635,6 +635,8 @@ same: the same DE genes in every workflow, p-values within 3e-8.
 | `diffSpliceDGE(fit, geneid = "GeneID")`, `diffSplice(...)` | the same, with `;` |
 | `camera(y, index, design)`, `fry(y, index, design)` | `camera(y, index; design)`, `fry(y; index, design)` |
 | `roast(y, index, design)`, `mroast(...)`, `romer(...)` | `roast(y; index, design)`, `mroast(...)`, `romer(...)` (random rotations from Julia's RNG) |
+| `kegga(qlf, species = "Hs")`, `topKEGG(k)` | `kegga(qlf; species="Hs")` (downloads from KEGG) or `kegga(qlf; gene_pathway, pathway_names)`, `topKEGG(k)` |
+| `goana(qlf, species = "Hs")`, `topGO(g)` | `goana(qlf; gene_go, go_terms)` (the GO annotation as a table), `topGO(g)` |
 | `goodTuring`, `sumTechReps`, `thinCounts`, `zscoreNBinom` | the same |
 | `plotMDS(y)`, `plotMD(qlf)`, `plotBCV(y)`, `plotQLDisp(fit)`, `plotSmear(et)` | the same names; they return what would be drawn |
 | `y$common.dispersion`, `fit$df.prior` | `y.common_dispersion`, `fit.df_prior` |
@@ -659,7 +661,7 @@ Different by design (all listed, with reasons, in
 - Missing numbers are `NaN`.
 - Plot functions return values instead of drawing.
 
-Not ported yet: `goana` and `kegga`, the kallisto and oarfish readers,
+Not ported yet: the gene-length trend correction of `goana` and `kegga`, the kallisto and oarfish readers,
 the binomial QL functions (`binQLFit` and friends), and
 SummarizedExperiment and Seurat conversion.
 

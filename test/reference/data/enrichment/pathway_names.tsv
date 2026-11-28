@@ -1,0 +1,28 @@
+# kind=table types=character,character nrow=26
+PathwayID	Description
+path:hsa01001	Pathway 1
+path:hsa01002	Pathway 2
+path:hsa01003	Pathway 3
+path:hsa01004	Pathway 4
+path:hsa01005	Pathway 5
+path:hsa01006	Pathway 6
+path:hsa01007	Pathway 7
+path:hsa01008	Pathway 8
+path:hsa01009	Pathway 9
+path:hsa01010	Pathway 10
+path:hsa01011	Pathway 11
+path:hsa01012	Pathway 12
+path:hsa01013	Pathway 13
+path:hsa01014	Pathway 14
+path:hsa01015	Pathway 15
+path:hsa01016	Pathway 16
+path:hsa01017	Pathway 17
+path:hsa01018	Pathway 18
+path:hsa01019	Pathway 19
+path:hsa01020	Pathway 20
+path:hsa01021	Pathway 21
+path:hsa01022	Pathway 22
+path:hsa01023	Pathway 23
+path:hsa01024	Pathway 24
+path:hsa01025	Pathway 25
+path:hsa01026	Pathway 26

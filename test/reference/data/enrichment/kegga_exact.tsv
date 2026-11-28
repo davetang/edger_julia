@@ -1,0 +1,27 @@
+# kind=table types=character,character,double,double,double,double,double nrow=25
+rownames	Pathway	N	Up	Down	P.Up	P.Down
+path:hsa01001	Pathway 1	25	0	0	1	1
+path:hsa01002	Pathway 2	20	0	0	1	1
+path:hsa01003	Pathway 3	19	0	1	1	0.52964370884129708
+path:hsa01004	Pathway 4	78	0	3	1	0.59418230284551365
+path:hsa01005	Pathway 5	30	0	1	1	0.69956538414469227
+path:hsa01006	Pathway 6	49	0	2	1	0.57548879954348875
+path:hsa01007	Pathway 7	27	0	0	1	1
+path:hsa01008	Pathway 8	11	0	0	1	1
+path:hsa01009	Pathway 9	74	0	2	1	0.80052232703573911
+path:hsa01010	Pathway 10	47	0	2	1	0.55178366853788285
+path:hsa01011	Pathway 11	38	0	2	1	0.43532281958270169
+path:hsa01012	Pathway 12	71	0	6	1	0.04348937967628249
+path:hsa01013	Pathway 13	34	0	1	1	0.74531297253675199
+path:hsa01014	Pathway 14	22	0	0	1	1
+path:hsa01015	Pathway 15	47	0	0	1	1
+path:hsa01016	Pathway 16	55	0	2	1	0.64146981985523788
+path:hsa01017	Pathway 17	34	0	1	1	0.74531297253675199
+path:hsa01018	Pathway 18	68	0	1	1	0.94051058900517914
+path:hsa01019	Pathway 19	21	0	1	1	0.56617734752842308
+path:hsa01020	Pathway 20	26	0	0	1	1
+path:hsa01021	Pathway 21	31	0	0	1	1
+path:hsa01022	Pathway 22	42	0	1	1	0.81762903657568686
+path:hsa01023	Pathway 23	66	0	5	1	0.09679240018552869
+path:hsa01024	Pathway 24	43	0	2	1	0.50191156226047773
+path:hsa01025	Pathway 25	61	0	3	1	0.42006858481207265

@@ -1,0 +1,7 @@
+# kind=table types=character,character,double,double,double,double,double nrow=5
+rownames	Pathway	N	Up	Down	P.Up	P.Down
+path:hsa01002	Pathw...	20	10	0	3.321494982843522e-13	1
+path:hsa01001	Pathw...	25	10	0	5.6495977704433569e-12	1
+path:hsa01013	Pathw...	34	3	0	0.047381338476751585	1
+path:hsa01014	Pathw...	22	2	0	0.1009868247078937	1
+path:hsa01015	Pathw...	47	3	0	0.10524479971013102	1

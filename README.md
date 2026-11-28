@@ -97,15 +97,17 @@ does not copy) are listed in [PLAN.md](PLAN.md#deviations-from-edger).
   `glmTreat`, `glmFit`, `glmLRT`, `exactTest`, `binomTest`, `topTags`,
   `decideTests`
 - Splicing: `diffSpliceDGE`, `topSpliceDGE`, `diffSplice`, `topSplice`
-- Gene sets: `camera`, `fry`, `roast`, `mroast`, `romer`, `zscoreNBinom`, `zscoreDGE`
+- Gene sets: `camera`, `fry`, `roast`, `mroast`, `romer`, `zscoreNBinom`, `zscoreDGE`;
+  over-representation: `kegga`, `goana` (annotation given as a table), `topKEGG`, `topGO`
 - Utilities: `goodTuring`, `sumTechReps`, `thinCounts`, `q2qnbinom`,
   `equalizeLibSizes`
 - Plots: `plotMDS`, `plotMD`, `plotBCV`, `plotQLDisp`, `plotSmear`,
   `plotSpliceDGE`, `plotSplice`. They return what R would draw, for any
   plotting package.
 
-Not ported (yet): `goana`/`kegga`, the kallisto and oarfish readers, the
-binomial QL functions, and SummarizedExperiment/Seurat conversion.
+Not ported (yet): the gene-length trend correction of `goana`/`kegga`, the
+kallisto and oarfish readers, the binomial QL functions, and
+SummarizedExperiment/Seurat conversion.
 
 ## Performance
 

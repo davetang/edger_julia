@@ -324,7 +324,7 @@ porting.
       Parquet: package extensions), the gene-level `catch*Gene` readers,
       drawing the plots (Makie extension)
 - [ ] Out of scope unless needed: `processAmplicons`, Seurat and
-      SummarizedExperiment interop, `goana`/`kegga`
+      SummarizedExperiment interop
 
 ### After v0.1: performance (done)
 - [x] Benchmark against R on 20k genes x 50 samples (`bench/`, results in
@@ -402,6 +402,17 @@ porting.
       counts, z-scores within 1e-12 can move one rotation of a tied mean
       rank.
 
+- [x] `kegga` and `goana` (limma, with edgeR's methods for test results),
+      `topKEGG`, `topGO`, `getGeneKEGGLinks`, `getKEGGPathwayNames` (KEGG
+      REST, through the `Downloads` standard library), and R's `phyper` and
+      `dhyper`. `goana` takes the gene-to-GO annotation as a table (limma
+      reads Bioconductor's GO.db and org.*.eg.db packages). Tested against
+      limma and edgeR with user-supplied pathway tables: 1e-12; `goana`
+      shares the test. Not ported: the trend correction for a covariate
+      such as gene length (`covariate`, `null.prob`, edgeR's `trend`),
+      which needs Wallenius' noncentral hypergeometric distribution
+      (BiasedUrn).
+
 ### Still open, small
 - `DGEList` from a data frame with annotation columns; `y$design` as the
   default design in `filterByExpr`; `glmFit` on a `DGEGLM`'s `prior.df`
@@ -452,6 +463,8 @@ porting.
 | `catchSalmon`, `catchRSEM` results | extra components of the `DGEList` (`y$overdispersion.prior`, `y$resample.type`, `y$divided.counts`, `y$other$effective.length`) | `y.other["overdispersion_prior"]`, `["resample_type"]`, `["divided_counts"]`, `["effective_length"]` | a Julia `DGEList` has fixed fields, plus `other` for such components |
 | `catchSalmon` when `meta_info.json` has no `samp_type` | fails (`ResampleType[j] <- NULL`) | `"bootstrap"` | edgeR's intent (it tests `ResampleType` instead of `Type`) |
 | `roast`, `mroast` rotations | R's `rnorm()` | Julia's random numbers (`rng`), or the deviates in `normals` | random either way; `normals` reproduces R's p-values exactly |
+| `goana` annotation | Bioconductor's GO.db and org.*.eg.db packages (`species`) | a table, `gene_go` (gene IDs, GO IDs with ancestors, ontologies), and optional `go_terms` | Julia has no such packages |
+| `goana`, `kegga` trend correction (`covariate`, `null.prob`, `trend`) | Wallenius' noncentral hypergeometric test (BiasedUrn) | not ported (`ArgumentError`) | |
 | `plotMDS(method = "bcv")` | the older BCV distance, scheduled for removal | not ported (`ArgumentError`) | |
 | `plotMDS` coordinates | eigenvectors as LAPACK returns them | the same, but an axis may come out flipped | the sign LAPACK gives an eigenvector can change with last-bit rounding (different OpenBLAS kernels); tested up to sign |
 | `plotSmear` axis label for a `DGEList` | `"logFC : B-A "` (trailing space from `paste=""`) | `"logFC : B-A"` | |

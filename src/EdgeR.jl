@@ -17,11 +17,12 @@ This is an unofficial port; see the README for credits and the licence.
 module EdgeR
 
 using CategoricalArrays: CategoricalArray, categorical, droplevels!, isordered, levelcode, levels
-using DataFrames: AbstractDataFrame, DataFrame, Not, hcat, names, nrow, select, select!
+using DataFrames: AbstractDataFrame, DataFrame, Not, hcat, insertcols!, names, ncol, nrow, select, select!
 import Random
 using Logging: NullLogger, with_logger
 using PrecompileTools: @compile_workload, @setup_workload
 using Zlib_jll: libz
+import Downloads
 using LinearAlgebra: BLAS, ColumnNorm, I, LAPACK, SymTridiagonal, diag, diagm, eigen, qr, svdvals
 using SpecialFunctions: beta_inc, beta_inc_inv, digamma, gamma_inc, gamma_inc_inv, logbeta, loggamma, polygamma, trigamma
 
@@ -45,6 +46,7 @@ export dispPearson, dispDeviance, cutWithMinN
 export goodTuring, goodTuringProportions, sumTechReps, thinCounts
 export DiffSpliceDGE, diffSpliceDGE, topSpliceDGE, DiffSplice, diffSplice, topSplice
 export zscoreNBinom, zscoreDGE, camera, fry, rankSumTestWithCorrelation, roast, mroast, romer, topRomer, propTrueNull
+export kegga, goana, topKEGG, topGO, getGeneKEGGLinks, getKEGGPathwayNames
 export removeExt, readDGE, featureCounts2DGEList, model_matrix, catchSalmon, catchRSEM, splitGencodeTxNames
 export MDS, plotMDS, plotMD, plotBCV, plotQLDisp, maPlot, plotSmear, plotSpliceDGE, plotSplice
 
@@ -77,6 +79,7 @@ include("utilities.jl")
 include("splice.jl")
 include("geneset.jl")
 include("roast.jl")
+include("enrichment.jl")
 include("modelmatrix.jl")
 include("readers.jl")
 include("transcripts.jl")
