@@ -1,0 +1,28 @@
+# EdgeR.jl news
+
+## v0.1.0
+
+The first release: a port of edgeR 5.0.0 (Bioconductor 3.24) covering the
+standard differential expression workflows.
+
+- Data and normalisation: `DGEList`, `cpm`, `rpkm`, `aveLogCPM`,
+  `normLibSizes` (TMM, TMMwsp, RLE, upper quartile), `filterByExpr`,
+  `readDGE`, `featureCounts2DGEList` (from featureCounts' output file).
+- Dispersions: `estimateDisp` (GLM and classic, `robust`), the older
+  `estimateGLMCommonDisp`, `estimateGLMTrendedDisp`,
+  `estimateGLMTagwiseDisp`, `estimateGLMRobustDisp`, `estimateCommonDisp`,
+  `estimateTagwiseDisp`.
+- Tests: `glmQLFit`, `glmQLFTest` (UPSHOT/TREAT thresholds), `glmTreat`,
+  `glmFit`, `glmLRT`, `exactTest`, `binomTest`, `topTags`, `decideTests`.
+- Splicing (`diffSpliceDGE`, `diffSplice`, `topSpliceDGE`, `topSplice`),
+  gene set tests (`camera`, `fry`), utilities (`goodTuring`, `sumTechReps`,
+  `thinCounts`, `q2qnbinom`, `equalizeLibSizes`), and the values behind the
+  plots (`plotMDS`, `plotMD`, `plotBCV`, `plotQLDisp`, `plotSmear`,
+  `plotSpliceDGE`, `plotSplice`).
+- Gene-wise computations run on Julia's threads; results do not depend on
+  the number of threads.
+- Every function is tested against edgeR 5.0.0's output. On simulated data
+  and four public RNA-seq data sets every DE call agrees with edgeR's
+  (`compare/`).
+- Deliberate differences from edgeR, including two edgeR bugs that are not
+  copied, are listed in PLAN.md.

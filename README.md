@@ -9,7 +9,8 @@ that edgeR release.
 This is an unofficial port. It is not affiliated with or endorsed by the edgeR
 authors.
 
-**Status:** early development, not yet registered. Everything planned in
+**Status:** early development; version 0.1.0 is ready to register
+([RELEASING.md](RELEASING.md)). Everything planned in
 [PLAN.md](PLAN.md) is done, and the standard workflows give the same
 results as edgeR (below).
 
@@ -132,6 +133,7 @@ first call in a session is quick.
 | `compare/` | run the standard workflows in R and Julia and compare the results |
 | `bench/` | benchmarks against edgeR |
 | `PLAN.md` | the plan, testing approach, deviations from edgeR and upstream issues |
+| `NEWS.md`, `RELEASING.md` | release notes, and how to release |
 
 ## Development
 

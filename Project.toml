@@ -1,6 +1,6 @@
 name = "EdgeR"
 uuid = "e4c777e8-4a14-485a-a17b-b8b116db40cf"
-version = "0.1.0-DEV"
+version = "0.1.0"
 authors = ["Dave Tang"]
 
 [deps]
