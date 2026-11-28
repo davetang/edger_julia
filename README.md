@@ -62,6 +62,29 @@ tr = glmTreat(fit; coef="groupDHT", lfc=log2(1.5))   # fold changes above 1.5
 topTags(tr)
 ```
 
+The same analysis in R with edgeR, to compare the results:
+
+```r
+library(edgeR)
+
+x <- read.delim("https://davetang.org/file/pnas_expression.txt", row.names = 1)
+counts <- as.matrix(x[, 1:7])       # lane1-lane6, lane8 (the last column is gene length)
+group <- factor(c("Control", "Control", "Control", "Control", "DHT", "DHT", "DHT"))
+y <- DGEList(counts, group = group)
+
+keep <- filterByExpr(y)
+y <- y[keep, , keep.lib.sizes = FALSE]
+y <- normLibSizes(y)                # TMM by default
+logcpm <- cpm(y, log = TRUE)
+
+design <- model.matrix(~group)      # "(Intercept)", "groupDHT"
+fit <- glmQLFit(y, design, robust = TRUE)
+qlf <- glmQLFTest(fit, coef = "groupDHT")
+topTags(qlf)
+tr <- glmTreat(fit, coef = "groupDHT", lfc = log2(1.5))   # fold changes above 1.5
+topTags(tr)
+```
+
 For other designs pass `design`, built from a formula with
 `model_matrix("~ batch + group", samples)` (R's `model.matrix`, the formula
 as a string, with R's columns and names), or any matrix or `DataFrame`
