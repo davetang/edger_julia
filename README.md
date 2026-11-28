@@ -38,17 +38,27 @@ Start Julia with `julia -t auto` to use all CPU cores.
 
 ## A quick example
 
+RNA-seq counts from LNCaP prostate cancer cells (Li et al. 2008, *PNAS*):
+four control libraries (lanes 1-4) and three treated with the androgen DHT
+(lanes 5, 6 and 8).
+
 ```julia
-using EdgeR
-y = DGEList(counts; group=["A", "A", "A", "B", "B", "B"])
+using EdgeR, DelimitedFiles, Downloads
+
+file = Downloads.download("https://davetang.org/file/pnas_expression.txt")
+x, header = readdlm(file, '\t'; header=true)
+counts = Int.(x[:, 2:8])            # lane1-lane6, lane8 (the last column is gene length)
+group = ["Control", "Control", "Control", "Control", "DHT", "DHT", "DHT"]
+y = DGEList(counts; group, rownames=string.(x[:, 1]), colnames=string.(vec(header)[2:8]))
+
 y = getindex(y, filterByExpr(y), :; keep_lib_sizes=false)   # y[keep, , keep.lib.sizes=FALSE]
 y = normLibSizes(y)                 # TMM by default
 logcpm = cpm(y; log=true)
 
-fit = glmQLFit(y; robust=true)      # design ~group: "(Intercept)", "groupB"
-qlf = glmQLFTest(fit; coef="groupB")
+fit = glmQLFit(y; robust=true)      # design ~group: "(Intercept)", "groupDHT"
+qlf = glmQLFTest(fit; coef="groupDHT")
 topTags(qlf)
-tr = glmTreat(fit; coef="groupB", lfc=log2(1.5))   # fold changes above 1.5
+tr = glmTreat(fit; coef="groupDHT", lfc=log2(1.5))   # fold changes above 1.5
 topTags(tr)
 ```
 
