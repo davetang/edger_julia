@@ -1,5 +1,7 @@
 # EdgeR.jl
 
+[![CI](https://github.com/davetang/edger_julia/actions/workflows/CI.yml/badge.svg)](https://github.com/davetang/edger_julia/actions/workflows/CI.yml)
+
 A Julia port of [edgeR](https://bioconductor.org/packages/edgeR/), the
 Bioconductor package for differential expression analysis of count data
 (RNA-seq, ChIP-seq, CRISPR screens and more). It tracks **edgeR 5.0.0
@@ -9,8 +11,10 @@ that edgeR release.
 This is an unofficial port. It is not affiliated with or endorsed by the edgeR
 authors.
 
-**Status:** early development, version 0.1.0. It is installed from GitHub
-rather than Julia's package registry ([RELEASING.md](RELEASING.md)). Everything planned in
+**Status:** early development; the latest release is
+[v0.1.0](https://github.com/davetang/edger_julia/releases/tag/v0.1.0). It is
+installed from GitHub rather than Julia's package registry
+([RELEASING.md](RELEASING.md)). Everything planned in
 [PLAN.md](PLAN.md) is done, and the standard workflows give the same
 results as edgeR (below).
 

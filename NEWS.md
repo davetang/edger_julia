@@ -1,6 +1,8 @@
 # EdgeR.jl news
 
-## v0.1.0
+## v0.1.1 (in development)
+
+## v0.1.0 (28 Nov 2026)
 
 The first release: a port of edgeR 5.0.0 (Bioconductor 3.24) covering the
 standard differential expression workflows.
